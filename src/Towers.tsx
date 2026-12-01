@@ -18,6 +18,8 @@ export type TowersProps = {
   loss?: number | null
   /** Adds Claim story amounts and inuring stages to the towers for each Risk. */
   story?: RecoveryStory
+  /** Draws the Claim story through this Step, inclusive. */
+  untilStep?: number
   scale?: ScaleMode
   /** Plot height of each tower in pixels. */
   height?: number
@@ -35,6 +37,7 @@ function RiskSection({
   onSelect,
   loss,
   story,
+  untilStep,
   scale,
   height,
   legend,
@@ -43,9 +46,9 @@ function RiskSection({
   titled: boolean
   selectedKey: string | null
   onSelect: (key: string | null) => void
-} & Pick<TowersProps, 'loss' | 'story' | 'scale' | 'height' | 'legend'>) {
+} & Pick<TowersProps, 'loss' | 'story' | 'untilStep' | 'scale' | 'height' | 'legend'>) {
   const fills = useMemo(() => assignFills(risk.towers), [risk])
-  const recovery = useMemo(() => story && layerViews(story, { riskId: risk.riskId }), [story, risk.riskId])
+  const recovery = useMemo(() => story && layerViews(story, { riskId: risk.riskId, untilStep }), [story, risk.riskId, untilStep])
   const { statuses, quotes, hasOtherReinsurers } = useMemo(() => {
     const seen = new Set<string>()
     const quotes = new Set<string>()
