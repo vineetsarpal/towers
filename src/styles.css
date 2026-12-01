@@ -377,6 +377,11 @@ button.rt-shape:hover { filter: brightness(0.96); }
   color: var(--rt-ink-soft);
 }
 
+.rt-claim-story-caption {
+  margin: 0;
+}
+
+
 .rt-claim-story-heading {
   margin: 0 0 8px;
   color: var(--rt-ink);

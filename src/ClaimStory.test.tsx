@@ -28,7 +28,7 @@ const story: RecoveryStory = {
   steps: [
     first,
     { ...first, step: 2, lossId: 'Wind', eventId: null, date: '2026-02-01', occurrenceKey: 'EVT:Wind' },
-    { ...first, step: 3, lossId: 'three', date: '2026-03-01' },
+    { ...first, step: 3, lossId: 'three', date: '2026-03-01', paid: 75 },
   ],
   events: [
     { key: 'River', gross: 2_000, netRetained: 1_900, stages: [] },
@@ -81,6 +81,61 @@ describe('ClaimStory', () => {
     expect(cutoff()).toBe('2')
     click(/River/)
     expect(cutoff()).toBe('3')
+  })
+
+  it('starts at the last Step and moves through sorted, interleaved Steps of the current Event', () => {
+    render(<ClaimStory data={data} story={{ ...story, steps: [...story.steps].reverse() }} />)
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    expect(screen.getByText('Stage 1 L1 paid 75.').getAttribute('aria-live')).toBe('polite')
+    expect(cutoff()).toBe('3')
+    expect(button('Next step').disabled).toBe(true)
+
+    const waterfall = screen.getByRole('list', { name: 'Recovery waterfall' })
+    click('Previous step')
+    expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    expect(screen.getByText('Stage 1 L1 paid 50.')).toBeTruthy()
+    expect(cutoff()).toBe('1')
+    expect(button('Previous step').disabled).toBe(true)
+    expect(screen.getByRole('list', { name: 'Recovery waterfall' })).toBe(waterfall)
+
+    click('Next step')
+    expect(screen.getByText('Stage 1 L1 paid 75.')).toBeTruthy()
+    expect(cutoff()).toBe('3')
+  })
+
+  it('hides Step controls and caption on an Event without Steps', () => {
+    const { container } = render(<ClaimStory data={data} story={story} />)
+    click(/Hail/)
+    expect(screen.queryByRole('button', { name: 'Previous step' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Next step' })).toBeNull()
+    expect(screen.queryByText(/^Step /)).toBeNull()
+    expect(container.querySelector('.rt-claim-story-caption')).toBeNull()
+  })
+
+  it('pauses Event playback when navigating Steps', () => {
+    vi.useFakeTimers()
+    render(<ClaimStory data={data} story={story} playInterval={100} />)
+    click('Play')
+    click('Previous step')
+    tick(200)
+    expect(button('Play')).toBeTruthy()
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+    expect(cutoff()).toBe('1')
+  })
+
+  it('keeps Step navigation internal and resets on controlled Event or story changes', () => {
+    const onEventChange = vi.fn()
+    const { rerender } = render(<ClaimStory data={data} story={story} eventIndex={0} onEventChange={onEventChange} />)
+    click('Previous step')
+    expect(onEventChange).not.toHaveBeenCalled()
+    rerender(<ClaimStory data={data} story={story} eventIndex={1} onEventChange={onEventChange} />)
+    expect(screen.getByText('Step 1 of 1')).toBeTruthy()
+    expect(cutoff()).toBe('2')
+    rerender(<ClaimStory data={data} story={story} eventIndex={0} onEventChange={onEventChange} />)
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    click('Previous step')
+    rerender(<ClaimStory data={data} story={{ ...story }} eventIndex={0} onEventChange={onEventChange} />)
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
   })
 
   it('falls back to the highest matching Step or the previous cutoff, starting at zero', () => {
