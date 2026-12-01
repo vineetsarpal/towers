@@ -34,6 +34,11 @@ const tower: Tower = {
   ],
 }
 
+it('includes Our share in the recovery tooltip', () => {
+  render(<TowerChart tower={tower} recovery={[{ ...report, ourShare: 25 }]} />)
+  expect(screen.getByTitle(/^Working XL/).title).toContain('25 our share.')
+})
+
 it('stacks XOL parts at their amounts and matches a Layer within its Contract', () => {
   const { container } = render(<TowerChart tower={tower} recovery={[report]} loss={375} />)
   const working = screen.getByTitle(/^Working XL/)

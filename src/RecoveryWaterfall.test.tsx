@@ -44,3 +44,33 @@ it('formats ceded amounts directly even when the bar is too small to draw', () =
 
   expect(screen.getByText('-0.25')).toBeTruthy()
 })
+
+it('draws only Our share stage bars for a reinsurer', () => {
+  render(<RecoveryWaterfall
+    event={{
+      key: 'hail', gross: 2500, netRetained: null,
+      stages: [
+        { inuringStage: 1, ceded: null, ourShare: 100 },
+        { inuringStage: 2, ceded: null, ourShare: -25 },
+        { inuringStage: 3, ceded: null, ourShare: 0 },
+      ],
+    }}
+    stages={[
+      { inuringStage: 1, rank: 10, label: 'Proportional' },
+      { inuringStage: 2, rank: 20, label: 'Per-event XL' },
+      { inuringStage: 3, rank: 30, label: 'Aggregate XL' },
+    ]}
+    currency="USD"
+  />)
+
+  const list = screen.getByRole('list', { name: 'Our share by stage' })
+  expect(within(list).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    'Proportional100 USD',
+    'Per-event XL-25 USD',
+    'Aggregate XL0 USD',
+  ])
+  const bars = list.querySelectorAll<HTMLElement>('.rt-waterfall-bar')
+  expect(Array.from(bars, (bar) => [bar.style.left, bar.style.width])).toEqual([
+    ['0%', '100%'], ['75%', '25%'], ['75%', '0%'],
+  ])
+})
