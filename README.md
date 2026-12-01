@@ -67,6 +67,8 @@ Shows an Event's gross loss, the amount ceded at each inuring stage and the net 
 
 In the reinsurer Viewpoint, the waterfall shows Our share at each inuring stage. Tower tooltips include Our share when the recovery view supplies it.
 
+Starting in 0.4.3, Layer tooltips list amounts by reinsurer when the recovery view includes a Line split.
+
 **Breaking type change in 0.4.2.** `StoryEvent.netRetained`, `StoryEvent.stages[].ceded`, and `StoryStep.ceded` and `retained` are now typed as `number | null`. They are null in the reinsurer Viewpoint. Check for null before using them in arithmetic. The reinsurer Viewpoint supplies `ourShare` on stages and Steps.
 
 | Prop | Type | Default | |
@@ -91,6 +93,8 @@ Use the Engine’s `POST /recoveries` for Recovery Estimates for illustration an
 #### `layerViews(story, options)`
 
 Returns a `LayerView[]` for use as `TowerChart.recovery`. Each Layer shows the latest Occurrence for the selected Risk. The amounts cover the whole Occurrence, and `paidForRisk` shows the selected Risk's part. `after` gives the latest Layer position across all Risks.
+
+When Steps supply `byLine`, `layerViews` sums their amounts by reinsurer over the same Steps as `paid`, through `untilStep`.
 
 | Argument | Type | Default | |
 | --- | --- | --- | --- |

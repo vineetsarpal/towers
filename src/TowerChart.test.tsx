@@ -39,6 +39,20 @@ it('includes Our share in the recovery tooltip', () => {
   expect(screen.getByTitle(/^Working XL/).title).toContain('25 Our share.')
 })
 
+it('ends the recovery tooltip with the formatted Line amounts when supplied', () => {
+  const { rerender } = render(<TowerChart tower={tower} recovery={[report]} />)
+  const original = screen.getByTitle(/^Working XL/).title
+  expect(original.endsWith('1 reinstatements used.')).toBe(true)
+
+  rerender(<TowerChart tower={tower} recovery={[{ ...report, byLine: [] }]} />)
+  expect(screen.getByTitle(/^Working XL/).title).toBe(original)
+
+  rerender(<TowerChart tower={tower} recovery={[{ ...report, byLine: [
+    { reinsurer: 'Maple Re', amount: 1200 }, { reinsurer: 'Pine Re', amount: 50 },
+  ] }]} />)
+  expect(screen.getByTitle(/^Working XL/).title).toBe(`${original}\nLines: Maple Re 1.2K, Pine Re 50.`)
+})
+
 it('stacks XOL parts at their amounts and matches a Layer within its Contract', () => {
   const { container } = render(<TowerChart tower={tower} recovery={[report]} loss={375} />)
   const working = screen.getByTitle(/^Working XL/)

@@ -95,6 +95,11 @@ export interface StoryStage {
   label: string
 }
 
+export interface LineRecovery {
+  reinsurer: string
+  amount: number
+}
+
 export interface StoryStep {
   /** 1-based, in story order. */
   step: number
@@ -122,6 +127,8 @@ export interface StoryStep {
   retained: number | null
   /** Our share of paid in the reinsurer Viewpoint. */
   ourShare?: number
+  /** Ceded or Our share amounts by drawn Line, when requested. */
+  byLine?: LineRecovery[]
   reinstatementPremium: number
   /** Our share of this Step's reinstatement premium. Present only in the reinsurer Viewpoint. */
   reinstatementPremiumOurShare?: number
@@ -189,6 +196,8 @@ export interface LayerView {
   paid: number
   /** Our share across the same Steps as paid, when supplied. */
   ourShare?: number
+  /** Amounts by reinsurer across the same Steps as paid, when supplied. */
+  byLine?: LineRecovery[]
   blockedByLimit: number
   aboveLimit: number
   paidForRisk: number

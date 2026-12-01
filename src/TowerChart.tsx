@@ -234,10 +234,13 @@ export default function TowerChart({
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
           const limit = limitState(view, block.layerType === 'XOL')
           const summary = view ? recoveryLabel(view, limit) : undefined
+          const lineSummary = view?.byLine?.length
+            ? `Lines: ${view.byLine.map(({ reinsurer, amount }) => `${reinsurer} ${formatAmount(amount)}`).join(', ')}.`
+            : undefined
           const layer = {
             className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}${limit?.exhausted ? ' rt-exhausted' : ''}`,
             style: layerCedant ? style : { ...style, backgroundColor: ownFills.get(block.colorKey) },
-            title: [block.layerName, ...labels, ...(summary ? [summary] : [])].filter((v, i, all) => all.indexOf(v) === i).join('\n'),
+            title: [block.layerName, ...labels, summary, lineSummary].filter((v, i, all) => v !== undefined && all.indexOf(v) === i).join('\n'),
           }
           const overlay = view && summary && <RecoveryOverlay shape={shape} view={view} y={y} label={summary} />
           if (!onSelect) {
