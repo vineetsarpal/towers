@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import Towers from './Towers.js'
-import type { TowersResponse, VerticalBlock } from './types.js'
+import type { RecoveryStory, StoryStep, TowersResponse, VerticalBlock } from './types.js'
 
 afterEach(cleanup)
 
@@ -67,6 +67,38 @@ describe('Towers', () => {
     const layer = screen.getByRole('button', { name: /Xol-Ly1/ })
     fireEvent.click(layer)
     expect(layer.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('draws only the first Event amounts at its last Step', () => {
+    const position = { limitLeft: null, aadLeft: 0, reinstatementsUsed: 0 }
+    const first: StoryStep = {
+      step: 1, lossId: 'one', eventId: 'River', claimId: null, riskId: 'r1', date: '2026-01-01',
+      inuringStage: 1, contractRef: 'C1', layerRef: 'L1', basis: 'EVT', occurrenceKey: 'EVT:River',
+      input: { before: 0, after: 50 }, belowAttachment: 0, absorbedByAad: 0, paid: 50,
+      blockedByLimit: 0, aboveLimit: 0, notCovered: 0, outsideCession: 0, blockedBy: null,
+      ceded: 50, retained: 0, reinstatementPremium: 0, before: position, after: position,
+    }
+    const second: StoryStep = {
+      ...first, step: 2, lossId: 'two', eventId: 'Wind', date: '2026-02-01',
+      occurrenceKey: 'EVT:Wind', input: { before: 0, after: 80 }, paid: 80, ceded: 80,
+    }
+    const story: RecoveryStory = {
+      stages: [],
+      steps: [first, second],
+      events: [
+        { key: 'River', gross: 50, netRetained: 0, stages: [] },
+        { key: 'Wind', gross: 80, netRetained: 0, stages: [] },
+      ],
+    }
+    const testRisk = risk('r1', 'Acme')
+    testRisk.towers[0].bands[1].verticalBlocks[0].contractRef = 'C1'
+    const response = { ...data, risks: [testRisk] }
+    const { rerender } = render(<Towers data={response} story={story} untilStep={1} />)
+
+    expect(screen.getByRole('button', { name: /50 paid of 50 seen/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /80 paid/ })).toBeNull()
+    rerender(<Towers data={response} story={story} />)
+    expect(screen.getByRole('button', { name: /80 paid of 80 seen/ })).toBeTruthy()
   })
 
   it('flags a loss on the tower', () => {
