@@ -120,16 +120,22 @@ it('keeps the gauge and exhaustion status outside the truncating text in a share
   expect(layerText.contains(screen.getByText('Exhausted'))).toBe(false)
 })
 
-it('keeps two filled dots and one hollow dot visible after the gauge in a narrow shared caption row', () => {
+it.each([
+  { gauge: 'with a gauge', aggregateLimit: 1000 },
+  { gauge: 'without a gauge', aggregateLimit: null },
+])('keeps two filled dots and one hollow dot visible in a narrow shared caption row $gauge', ({ aggregateLimit }) => {
   render(<div style={{ width: 200 }}><TowerChart tower={tower} loss={305} recovery={[{
-    ...report, aggregateLimit: 1000, reinstatements: 3,
-    after: { ...report.after, reinstatementsUsed: 2 },
+    ...report, aggregateLimit, reinstatements: 3,
+    after: { ...report.after, limitLeft: aggregateLimit === null ? null : 0, reinstatementsUsed: 2 },
   }]} /></div>)
 
   const dots = screen.getByRole('img', { name: '2 of 3 reinstatements used' })
   expect(dots.querySelectorAll('.rt-dot')).toHaveLength(3)
   expect([...dots.children].map((dot) => dot.classList.contains('rt-dot-filled'))).toEqual([true, true, false])
-  expect(dots.previousElementSibling).toBe(screen.getByRole('meter'))
+  const gauge = screen.queryByRole('meter')
+  if (aggregateLimit === null) expect(gauge).toBeNull()
+  else expect(gauge).toBeTruthy()
+  expect(dots.previousElementSibling).toBe(gauge ?? screen.getByLabelText('Inuring stage 3'))
   expect(dots.parentElement?.classList.contains('rt-caption-status')).toBe(true)
   const caption = dots.closest('.rt-caption')
   expect(caption?.parentElement?.classList.contains('rt-caption-row')).toBe(true)
@@ -214,6 +220,14 @@ it.each([0, -100])('uses the plain limit text for an aggregate limit of %s', (ag
   expect(screen.queryByRole('meter')).toBeNull()
 })
 
+it('keeps the plain usage text for an XOL Layer without reinstatements', () => {
+  render(<TowerChart tower={tower} recovery={[{
+    ...report, reinstatements: 0, after: { ...report.after, reinstatementsUsed: 0 },
+  }]} />)
+
+  expect(screen.getByTitle(/^Working XL/).title).toContain('0 limit left, 0 reinstatements used.')
+})
+
 it('draws the input of an unlimited proportional Layer across its share', () => {
   const proportional = block({
     contractRef: 'Maple XL', layerName: 'Quota share', layerType: 'QSR',
@@ -229,6 +243,7 @@ it('draws the input of an unlimited proportional Layer across its share', () => 
 
   const { rerender } = render(<TowerChart tower={unlimitedTower} loss={120} recovery={[{
     ...report, input: 120, paid: 48, paidForRisk: 48, absorbedByAad: 0, blockedByLimit: 0, aboveLimit: 0,
+    reinstatements: 0,
     after: { limitLeft: null, aadLeft: 0, reinstatementsUsed: 0 },
   }]} />)
 
@@ -236,6 +251,7 @@ it('draws the input of an unlimited proportional Layer across its share', () => 
   expect(overlay.style.bottom).toBe('0%')
   expect(Number.parseFloat(overlay.style.height)).toBeGreaterThan(0)
   expect(screen.getByTitle(/^Quota share/).style.width).toBe('40%')
+  expect(screen.getByTitle(/^Quota share/).title).toContain('No aggregate limit, 0 reinstatements used.')
   expect(screen.getByText('Gross loss 120')).toBeTruthy()
 
   rerender(<TowerChart tower={unlimitedTower} recovery={[{ ...report, aggregateLimit: 1000, reinstatements: 3 }]} />)

@@ -53,7 +53,7 @@ One tower, with no surrounding layout, for when you build the page yourself.
 | `selectedKey` | `string \| null` | `null` | The highlighted layer. |
 | `onSelect` | `(key) => void` | | Makes layers clickable. Called with `null` when the selection is cleared. |
 | `loss` | `number \| null` | `null` | Draws a loss of this amount. With `recovery`, the flag reads “Gross loss”. |
-| `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on matching Layers. XOL Layers with a positive annual limit get a gauge and show **Exhausted** when the limit is used up. XOL Layers with reinstatements show one dot per band. |
+| `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on matching Layers. XOL Layers with a positive annual limit get a gauge and show **Exhausted** when the limit is used up. XOL Layers show one dot per reinstatement. |
 | `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
 | `height` | `number` | `420` | Plot height in pixels. |
 
@@ -61,7 +61,7 @@ To show a recovery overlay, the tower block and the Claim story must both carry 
 
 Matched XOL Layers with a positive `aggregateLimit` show the remaining annual limit next to the inuring stage badge. When the limit is exhausted, the caption says **Exhausted**, the fill is muted, and the tooltip and gauge's accessible label report the exhausted state.
 
-Matched XOL Layers with a positive `reinstatements` count show filled dots for bands in use and hollow dots for unused bands. The dots follow the gauge, or the badge when there is no gauge. The tooltip and the dots' accessible label report how many bands are used out of the total.
+Matched XOL Layers with a positive `reinstatements` count show filled dots for reinstatements in use and hollow dots for unused ones. The dots follow the gauge, or the badge when there is no gauge. The tooltip and the dots' accessible label report how many reinstatements are used out of the total.
 
 ### `<RecoveryWaterfall />`
 

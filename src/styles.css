@@ -150,8 +150,7 @@ button.rt-shape:hover { filter: brightness(0.96); }
   line-height: 14px;
   pointer-events: none;
 }
-.rt-caption-gauged,
-.rt-caption-dotted {
+.rt-caption-status-row {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;

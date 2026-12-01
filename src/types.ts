@@ -173,7 +173,7 @@ export interface StoryLayer {
   layerRef: string
   /** The annual aggregate limit, or null for a Layer without one. */
   aggregateLimit: number | null
-  /** The number of reinstatement bands in the Layer's terms. */
+  /** The number of reinstatements in the Layer's terms. */
   reinstatements?: number
 }
 
