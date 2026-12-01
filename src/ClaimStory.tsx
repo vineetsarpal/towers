@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { stepCaption } from './caption.js'
 import RecoveryWaterfall from './RecoveryWaterfall.js'
 import Towers from './Towers.js'
 import type { ScaleMode } from './TowerChart.js'
 import { formatAmount } from './tower.js'
-import type { RecoveryStory, TowersResponse } from './types.js'
+import type { RecoveryStory, StoryStep, TowersResponse } from './types.js'
 
 export type ClaimStoryProps = {
   /** The towers response as the backend returned it. */
@@ -23,17 +24,22 @@ export type ClaimStoryProps = {
   className?: string
 }
 
-function eventCutoffs(story: RecoveryStory) {
-  const lastStep = new Map<string, number>()
+function eventTimeline(story: RecoveryStory) {
+  const stepsByEvent = new Map<string, StoryStep[]>()
   for (const step of story.steps) {
     const key = step.eventId ?? step.lossId
-    lastStep.set(key, Math.max(lastStep.get(key) ?? 0, step.step))
+    const steps = stepsByEvent.get(key)
+    if (steps) steps.push(step)
+    else stepsByEvent.set(key, [step])
   }
+
+  for (const steps of stepsByEvent.values()) steps.sort((a, b) => a.step - b.step)
 
   let previous = 0
   return story.events.map(({ key }, index) => {
-    previous = story.snapshots?.[index]?.untilStep ?? lastStep.get(key) ?? previous
-    return previous
+    const steps = stepsByEvent.get(key) ?? []
+    previous = story.snapshots?.[index]?.untilStep ?? steps.at(-1)?.step ?? previous
+    return { steps, cutoff: previous }
   })
 }
 
@@ -62,7 +68,14 @@ export default function ClaimStory({
   const index = Math.max(0, Math.min(lastIndex, Math.trunc(eventIndex ?? ownIndex) || 0))
   const event = events[index]
   const playing = playingStory === story && index < lastIndex && index !== requestedFrom
-  const cutoffs = useMemo(() => eventCutoffs(story), [story])
+  const timeline = useMemo(() => eventTimeline(story), [story])
+  const [stepSelection, setStepSelection] = useState<{
+    story: RecoveryStory
+    eventIndex: number
+    stepIndex: number
+  } | null>(null)
+  const selection = stepSelection?.story === story && stepSelection.eventIndex === index ? stepSelection : null
+  if (stepSelection !== selection) setStepSelection(null)
   const controlled = eventIndex !== undefined
 
   const eventChange = useRef(onEventChange)
@@ -110,6 +123,15 @@ export default function ClaimStory({
   const rootClass = className ? `rt-claim-story ${className}` : 'rt-claim-story'
   if (!event) return <p className={rootClass}>No Events in this story.</p>
 
+  const { steps, cutoff } = timeline[index]
+  const stepIndex = selection?.stepIndex ?? steps.length - 1
+  const currentStep = steps[stepIndex]
+
+  function navigateStep(next: number) {
+    setPlayingStory(null)
+    setStepSelection({ story, eventIndex: index, stepIndex: next })
+  }
+
   return (
     <div className={rootClass}>
       <div className="rt-claim-story-events" role="group" aria-label="Events">
@@ -124,8 +146,16 @@ export default function ClaimStory({
         <button type="button" disabled={index === lastIndex} onClick={() => navigate(index + 1)}>Next</button>
         <button type="button" disabled={lastIndex === 0} onClick={togglePlay}>{playing ? 'Pause' : 'Play'}</button>
         <p className="rt-claim-story-status" aria-live="polite">Event {index + 1} of {events.length}: {event.key}</p>
+        {currentStep && (
+          <>
+            <button type="button" disabled={stepIndex === 0} onClick={() => navigateStep(stepIndex - 1)}>Previous step</button>
+            <button type="button" disabled={stepIndex === steps.length - 1} onClick={() => navigateStep(stepIndex + 1)}>Next step</button>
+            <p className="rt-claim-story-status">Step {stepIndex + 1} of {steps.length}</p>
+          </>
+        )}
       </div>
-      <Towers data={data} story={story} untilStep={cutoffs[index]} riskId={riskId} scale={scale} height={height} legend />
+      {currentStep && <p className="rt-claim-story-caption" aria-live="polite">{stepCaption(currentStep, story)}</p>}
+      <Towers data={data} story={story} untilStep={selection && stepIndex < steps.length - 1 ? currentStep.step : cutoff} riskId={riskId} scale={scale} height={height} legend />
       <div>
         <p className="rt-claim-story-heading">{event.key}: recovery waterfall</p>
         <RecoveryWaterfall event={event} stages={stages} currency={currency} />
