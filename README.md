@@ -71,7 +71,7 @@ In the reinsurer Viewpoint, the waterfall shows Our share at each inuring stage.
 
 Layer tooltips list amounts by reinsurer when the recovery view includes a Line split.
 
-`StoryEvent.netRetained`, `StoryEvent.stages[].ceded`, and `StoryStep.ceded` and `retained` are typed as `number | null`. They are null in the reinsurer Viewpoint. Check for null before using them in arithmetic. The reinsurer Viewpoint supplies `ourShare` on stages and Steps.
+**Breaking type change in 0.4.2.** `StoryEvent.netRetained`, `StoryEvent.stages[].ceded`, and `StoryStep.ceded` and `retained` are now typed as `number | null`. They are null in the reinsurer Viewpoint. Check for null before using them in arithmetic. The reinsurer Viewpoint supplies `ourShare` on stages and Steps.
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ Use the Engine’s `POST /recoveries` for Recovery Estimates for illustration an
 
 `formatAmount`, `formatPercent`, `layerTerms`, `layerKey` and `assignFills` are exported for building schedules and side panels that match the chart.
 
-`isLayerCedant(block)` identifies a Layer's cedant block in the reinsurer viewpoint. It returns `false` for retention fillers.
+`isLayerCedant(block)` (0.3.1 and later) identifies a Layer's cedant block in the reinsurer viewpoint. It returns `false` for retention fillers.
 
 #### `layerViews(story, options)`
 
