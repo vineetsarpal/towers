@@ -133,10 +133,30 @@ export interface StoryEvent {
   netRetained: number
 }
 
+export interface StorySnapshotLayer {
+  contractRef: string
+  layerRef: string
+  /** Paid across all Risks through the snapshot's last Step. */
+  paid: number
+  /** Premium across all Risks through the snapshot's last Step, including refunds. */
+  reinstatementPremium: number
+  /** The Layer's latest included position or its opening position. */
+  position: StoryPosition
+}
+
+export interface StorySnapshot {
+  eventKey: string
+  /** Last Step included. Zero means the Program is at its opening position. */
+  untilStep: number
+  layers: StorySnapshotLayer[]
+}
+
 export interface RecoveryStory {
   stages: StoryStage[]
   steps: StoryStep[]
   events: StoryEvent[]
+  /** When present, one snapshot per Event in the same order as events. */
+  snapshots?: StorySnapshot[]
 }
 
 export interface LayerView {

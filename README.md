@@ -74,6 +74,8 @@ Shows an Event's gross loss, the amount ceded at each inuring stage and the net 
 
 Use the Engine’s `POST /recoveries` for Recovery Estimates for illustration and what-if analysis, never for booking.
 
+`RecoveryStory.snapshots`, when present, lists one `StorySnapshot` per Event in `story.events` order. Each snapshot contains a `StorySnapshotLayer` for every Layer in the Program.
+
 `formatAmount`, `formatPercent`, `layerTerms`, `layerKey` and `assignFills` are exported for building schedules and side panels that match the chart.
 
 `isLayerCedant(block)` (0.3.1 and later) identifies a Layer's cedant block in the reinsurer viewpoint. It returns `false` for retention fillers.
