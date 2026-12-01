@@ -185,6 +185,18 @@ describe('ClaimStory', () => {
     expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
   })
 
+  it('stops after one playback request when the controlled index does not move', () => {
+    vi.useFakeTimers()
+    const onEventChange = vi.fn()
+    render(<ClaimStory data={data} story={story} eventIndex={0} onEventChange={onEventChange} playInterval={100} />)
+    click('Play')
+    tick(100)
+    expect(button('Play')).toBeTruthy()
+    expect(vi.getTimerCount()).toBe(0)
+    tick(500)
+    expect(onEventChange).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
   it('renders only a message for an empty story', () => {
     const { container } = render(<ClaimStory data={data} story={{ events: [], steps: [], stages: [] }} />)
     expect(container.textContent).toBe('No Events in this story.')

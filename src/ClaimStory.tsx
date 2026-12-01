@@ -56,11 +56,12 @@ export default function ClaimStory({
     setOwnIndex(0)
   }
   const [playingStory, setPlayingStory] = useState<RecoveryStory | null>(null)
+  const [requestedFrom, setRequestedFrom] = useState<number | null>(null)
   const { events, stages } = story
   const lastIndex = events.length - 1
   const index = Math.max(0, Math.min(lastIndex, Math.trunc(eventIndex ?? ownIndex) || 0))
   const event = events[index]
-  const playing = playingStory === story && index < lastIndex
+  const playing = playingStory === story && index < lastIndex && index !== requestedFrom
   const cutoffs = useMemo(() => eventCutoffs(story), [story])
   const controlled = eventIndex !== undefined
 
@@ -75,13 +76,14 @@ export default function ClaimStory({
       return
     }
 
-    const timer = setInterval(() => {
+    const timer = setTimeout(() => {
       const next = index + 1
-      if (!controlled) setOwnIndex(next)
+      if (controlled) setRequestedFrom(index)
+      else setOwnIndex(next)
       eventChange.current?.(next)
     }, playInterval)
 
-    return () => clearInterval(timer)
+    return () => clearTimeout(timer)
   }, [story, playing, index, controlled, playInterval])
 
   function move(next: number) {
@@ -99,6 +101,7 @@ export default function ClaimStory({
     if (playing) {
       setPlayingStory(null)
     } else {
+      setRequestedFrom(null)
       if (index === lastIndex) move(0)
       setPlayingStory(story)
     }
