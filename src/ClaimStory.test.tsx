@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClaimStory } from './index.js'
 import type { RecoveryStory, StoryStep, TowersResponse } from './types.js'
@@ -113,6 +114,8 @@ describe('ClaimStory', () => {
     click('Play')
     expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
     expect(button('Pause')).toBeTruthy()
+    tick(100)
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
   })
 
   it('keeps the playback schedule and uses the latest handler when the parent rerenders', () => {
@@ -147,10 +150,12 @@ describe('ClaimStory', () => {
     vi.useFakeTimers()
     const { rerender, unmount } = render(<ClaimStory data={data} story={story} />)
     click('Play')
+    expect(vi.getTimerCount()).toBe(1)
     rerender(<ClaimStory data={data} story={{ ...story }} />)
     expect(button('Play')).toBeTruthy()
     expect(vi.getTimerCount()).toBe(0)
     click('Play')
+    expect(vi.getTimerCount()).toBe(1)
     unmount()
     expect(vi.getTimerCount()).toBe(0)
   })
@@ -195,6 +200,38 @@ describe('ClaimStory', () => {
     expect(vi.getTimerCount()).toBe(0)
     tick(500)
     expect(onEventChange).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
+  it('restarts controlled playback from the last Event and advances again', () => {
+    vi.useFakeTimers()
+    const onEventChange = vi.fn()
+    function Parent() {
+      const [index, setIndex] = useState(2)
+      return <ClaimStory data={data} story={story} eventIndex={index} playInterval={100}
+        onEventChange={(next) => {
+          onEventChange(next)
+          setIndex(next)
+        }} />
+    }
+
+    render(<Parent />)
+    click('Play')
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+    tick(100)
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
+    expect(onEventChange.mock.calls).toEqual([[0], [1]])
+    tick(100)
+    expect(screen.getByText('Event 3 of 3: Hail')).toBeTruthy()
+    expect(button('Play')).toBeTruthy()
+  })
+
+  it('clamps a controlled index to the first or last Event', () => {
+    const { rerender } = render(<ClaimStory data={data} story={story} eventIndex={-1} />)
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+    expect(button('Previous').disabled).toBe(true)
+    rerender(<ClaimStory data={data} story={story} eventIndex={9} />)
+    expect(screen.getByText('Event 3 of 3: Hail')).toBeTruthy()
+    expect(button('Next').disabled).toBe(true)
   })
 
   it('renders only a message for an empty story', () => {
