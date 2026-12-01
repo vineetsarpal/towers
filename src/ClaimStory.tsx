@@ -25,9 +25,17 @@ export type ClaimStoryProps = {
 }
 
 function eventTimeline(story: RecoveryStory) {
+  const eventByLoss = new Map<string, string>()
+  for (const step of story.steps) {
+    if (step.reofferedBy === undefined) eventByLoss.set(step.lossId, step.eventId ?? step.lossId)
+  }
+
   const stepsByEvent = new Map<string, StoryStep[]>()
   for (const step of story.steps) {
-    const key = step.eventId ?? step.lossId
+    const key = step.reofferedBy === undefined
+      ? step.eventId ?? step.lossId
+      : eventByLoss.get(step.reofferedBy)
+    if (key === undefined) continue
     const steps = stepsByEvent.get(key)
     if (steps) steps.push(step)
     else stepsByEvent.set(key, [step])

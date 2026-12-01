@@ -113,6 +113,8 @@ export interface StoryStep {
   layerRef: string
   basis: 'proportional' | 'CLM' | 'RSK' | 'EVT' | 'AGR'
   occurrenceKey: string
+  /** The reducing Loss ID, present only on re-offer Steps. */
+  reofferedBy?: string
   /** The occurrence's running input for this Layer. */
   input: { before: number; after: number }
   belowAttachment: number
