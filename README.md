@@ -53,7 +53,7 @@ One tower, with no surrounding layout, for when you build the page yourself.
 | `selectedKey` | `string \| null` | `null` | The highlighted layer. |
 | `onSelect` | `(key) => void` | | Makes layers clickable. Called with `null` when the selection is cleared. |
 | `loss` | `number \| null` | `null` | Draws a loss of this amount. With `recovery`, the flag reads “Gross loss”. |
-| `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on Layers with matching Contract and Layer references. |
+| `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on matching Layers. XOL Layers with a positive annual limit get a gauge and show **Exhausted** when the limit is used up. |
 | `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
 | `height` | `number` | `420` | Plot height in pixels. |
 

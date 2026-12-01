@@ -148,6 +148,16 @@ button.rt-shape:hover { filter: brightness(0.96); }
   line-height: 14px;
   pointer-events: none;
 }
+.rt-caption-gauged {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  min-width: min-content;
+  overflow: visible;
+}
+.rt-caption-status { display: flex; align-items: center; }
+.rt-caption-status > span { flex-shrink: 0; }
+.rt-caption-label { overflow: hidden; text-overflow: ellipsis; }
 
 .rt-shape-recovery { isolation: isolate; }
 .rt-exhausted::before {
@@ -235,10 +245,9 @@ button.rt-shape:hover { filter: brightness(0.96); }
 }
 .rt-caption-row > span {
   position: static;
-  min-width: 0;
   transform: none;
 }
-.rt-caption-row > .rt-recovery-above { flex-shrink: 0; max-width: 40%; }
+.rt-caption-row > .rt-recovery-above { flex-shrink: 0; min-width: 0; max-width: 40%; }
 
 .rt-loss {
   position: absolute;

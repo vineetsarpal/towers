@@ -165,7 +165,7 @@ export interface RecoveryStory {
   events: StoryEvent[]
   /** When present, one snapshot per Event in the same order as events. */
   snapshots?: StorySnapshot[]
-  /** When present, terms for every Layer in response order. */
+  /** Every Layer, in the order of the response's layers array. */
   layers?: StoryLayer[]
 }
 

@@ -65,6 +65,9 @@ it('shows the remaining annual limit next to the inuring-stage badge', () => {
   const gauge = screen.getByRole('meter', { name: label })
   expect(gauge.querySelector<HTMLElement>('.rt-gauge-fill')?.style.width).toBe('30%')
   expect(gauge.parentElement).toBe(screen.getByLabelText('Inuring stage 3').parentElement)
+  const layerText = screen.getByText(/^Working XL, 200 xs/)
+  expect(layerText.classList.contains('rt-caption-label')).toBe(true)
+  expect(layerText.contains(gauge)).toBe(false)
   expect(screen.getByTitle(/^Working XL/).title).toContain(`100 paid of 350 seen. ${label}, 1 reinstatements used.`)
   expect(screen.getAllByRole('meter')).toHaveLength(1)
   expect(screen.queryByText('Exhausted')).toBeNull()
@@ -82,13 +85,20 @@ it('marks an exhausted Layer visually and in the accessible limit text', () => {
   expect(working.title).toContain('\nExhausted. 100 paid of 350 seen. 0 of 1K annual limit left')
 })
 
-it('gives the caption and the above-limit marker separate space when the gross loss is close', () => {
+it('keeps the gauge and exhaustion status outside the truncating text in a shared caption row', () => {
   render(<TowerChart tower={tower} loss={305} recovery={[{ ...report, aggregateLimit: 1000 }]} />)
 
-  const caption = screen.getByRole('meter').parentElement
+  const gauge = screen.getByRole('meter')
+  const caption = gauge.closest('.rt-caption')
+  const layerText = screen.getByText(/^Working XL, 200 xs/)
   const marker = screen.getByText('↑ 50 above')
   expect(caption?.nextElementSibling).toBe(marker)
   expect(caption?.parentElement?.classList.contains('rt-caption-row')).toBe(true)
+  expect(layerText.parentElement).toBe(caption)
+  expect(layerText.classList.contains('rt-caption-label')).toBe(true)
+  expect(layerText.contains(gauge)).toBe(false)
+  expect(layerText.contains(screen.getByLabelText('Inuring stage 3'))).toBe(false)
+  expect(layerText.contains(screen.getByText('Exhausted'))).toBe(false)
 })
 
 it('omits the gauge without an aggregate limit or without recovery', () => {
@@ -98,6 +108,15 @@ it('omits the gauge without an aggregate limit or without recovery', () => {
   expect(screen.queryByRole('meter')).toBeNull()
 
   rerender(<TowerChart tower={tower} />)
+  expect(screen.queryByRole('meter')).toBeNull()
+})
+
+it.each([0, -100])('uses the plain limit text for an aggregate limit of %s', (aggregateLimit) => {
+  render(<TowerChart tower={tower} recovery={[{ ...report, aggregateLimit }]} />)
+
+  const working = screen.getByTitle(/^Working XL/)
+  expect(working.title).toContain('100 paid of 350 seen. 0 limit left, 1 reinstatements used.')
+  expect(working.classList.contains('rt-exhausted')).toBe(false)
   expect(screen.queryByRole('meter')).toBeNull()
 })
 
