@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import TowerChart, { statusClass } from './TowerChart.js'
 import type { ScaleMode } from './TowerChart.js'
+import { layerViews } from './recovery.js'
 import { assignFills, isQuoteBlock, OTHER_REINSURERS } from './tower.js'
-import type { RiskTowers, TowersResponse } from './types.js'
+import type { RecoveryStory, RiskTowers, TowersResponse } from './types.js'
 
 export type TowersProps = {
   /** The towers response as the backend returned it. */
@@ -15,6 +16,8 @@ export type TowersProps = {
   onSelect?: (key: string | null, risk: RiskTowers) => void
   /** Draws a loss of this amount up every tower. */
   loss?: number | null
+  /** Adds Claim story amounts and inuring stages to the towers for each Risk. */
+  story?: RecoveryStory
   scale?: ScaleMode
   /** Plot height of each tower in pixels. */
   height?: number
@@ -31,6 +34,7 @@ function RiskSection({
   selectedKey,
   onSelect,
   loss,
+  story,
   scale,
   height,
   legend,
@@ -39,8 +43,9 @@ function RiskSection({
   titled: boolean
   selectedKey: string | null
   onSelect: (key: string | null) => void
-} & Pick<TowersProps, 'loss' | 'scale' | 'height' | 'legend'>) {
+} & Pick<TowersProps, 'loss' | 'story' | 'scale' | 'height' | 'legend'>) {
   const fills = useMemo(() => assignFills(risk.towers), [risk])
+  const recovery = useMemo(() => story && layerViews(story, { riskId: risk.riskId }), [story, risk.riskId])
   const { statuses, quotes, hasOtherReinsurers } = useMemo(() => {
     const seen = new Set<string>()
     const quotes = new Set<string>()
@@ -75,6 +80,7 @@ function RiskSection({
                 selectedKey={selectedKey}
                 onSelect={onSelect}
                 loss={loss}
+                recovery={recovery}
                 scale={scale}
                 height={height}
               />

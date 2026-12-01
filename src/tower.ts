@@ -1,4 +1,5 @@
-import type { LayerTerms, Tower, VerticalBlock } from './types.js'
+import { recoveryLayerKey } from './recovery.js'
+import type { LayerTerms, LayerView, Tower, VerticalBlock } from './types.js'
 
 // ─── Formatting ───────────────────────────────────────────────────────────────
 
@@ -127,7 +128,8 @@ export function towerShapes(tower: Tower): Shape[] {
       const below = band.isUnlimited
         ? undefined
         : shapes.find(
-            (s) => s.to === band.hyFrom && idOf(s.block) === kind && same(s.x0, x0) && same(s.x1, x1),
+            (s) => s.to === band.hyFrom && s.block.contractRef === block.contractRef &&
+              idOf(s.block) === kind && same(s.x0, x0) && same(s.x1, x1),
           )
       if (below) below.to = band.hyTo
       else {
@@ -145,23 +147,31 @@ export function towerShapes(tower: Tower): Shape[] {
   return shapes
 }
 
-export type Caption = { key: string; text: string; x0: number; x1: number; to: number | null }
+export type Caption = { key: string; text: string; x0: number; x1: number; to: number | null; recovery?: LayerView }
 
-/** Captions sit above a Layer's reinsurer blocks or above its cedant blocks if it has no reinsurer blocks. */
-export function layerCaptions(shapes: Shape[]): Caption[] {
+/**
+ * Captions sit above reinsurer blocks, or cedant blocks if there are no reinsurer blocks.
+ * When recoveryFor supplies a view, caption that Layer by its Contract and Layer references.
+ */
+export function layerCaptions(shapes: Shape[], recoveryFor?: (block: VerticalBlock) => LayerView | undefined): Caption[] {
   const captions = new Map<string, Caption>()
   const cedantCaptions = new Map<string, Caption>()
   for (const { block, x0, x1, to } of shapes) {
-    const target = reinsurerLabel(block) ? captions : isLayerCedant(block) ? cedantCaptions : null
+    const recovery = recoveryFor?.(block)
+    const target = isLayerCedant(block) ? cedantCaptions : recovery || reinsurerLabel(block) ? captions : null
     if (!target) continue
-    const key = layerKey(block)
+    const key = recovery ? recoveryLayerKey(block) : layerKey(block)
     const caption = target.get(key)
     if (caption) {
       caption.x0 = Math.min(caption.x0, x0)
       caption.x1 = Math.max(caption.x1, x1)
+      if (recovery) caption.to = to === null || caption.to === null ? null : Math.max(caption.to, to)
     } else {
       const terms = layerTerms(block)
-      target.set(key, { key, text: terms ? `${block.layerName}, ${terms}` : (block.layerName ?? key), x0, x1, to })
+      target.set(key, {
+        key, text: terms ? `${block.layerName}, ${terms}` : (block.layerName ?? layerKey(block)), x0, x1, to,
+        ...(recovery && { recovery }),
+      })
     }
   }
   for (const [key, caption] of cedantCaptions) {
