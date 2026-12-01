@@ -49,7 +49,7 @@ it('matches the example verbatim', () => {
     ...step, paid: 300, reinstatementPremium: 90,
     before: { ...position, limitLeft: 1_000 },
     after: { ...position, limitLeft: 700, reinstatementsUsed: 1 },
-  }, story)).toBe('Per-risk and per-claim XL L2 paid 300. 700 of 1,000 annual limit left. First reinstatement used, 90 premium due.')
+  }, story)).toBe('Per-risk and per-claim XL L2 paid 300. 700 of 1K annual limit left. First reinstatement used, 90 premium due.')
 })
 
 it('describes exhausted annual limit', () => {

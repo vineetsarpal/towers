@@ -1,7 +1,7 @@
 import { formatAmount } from './tower.js'
 import type { RecoveryStory, StoryStep } from './types.js'
 
-const amount = (value: number) => formatAmount(value, 'grouped')
+const amount = formatAmount
 const ordinals = ['First', 'Second', 'Third']
 
 export function stepCaption(step: StoryStep, story: Pick<RecoveryStory, 'stages' | 'layers'>): string {
