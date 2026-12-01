@@ -174,6 +174,7 @@ export interface StoryLayer {
   /** The annual aggregate limit, or null for a Layer without one. */
   aggregateLimit: number | null
   /** The number of reinstatements in the Layer's terms. */
+  aad?: number
   reinstatements?: number
 }
 
@@ -192,6 +193,7 @@ export interface LayerView {
   layerRef: string
   inuringStage: number
   aggregateLimit?: number | null
+  aad?: number
   reinstatements?: number
   /** The latest running input for this Risk's latest occurrence on the Layer. */
   input: number

@@ -22,6 +22,7 @@ export function layerViews(
         contractRef, layerRef, inuringStage, after, input: 0,
         absorbedByAad: 0, paid: 0, blockedByLimit: 0, aboveLimit: 0, paidForRisk: 0,
         ...(storyLayer && { aggregateLimit: storyLayer.aggregateLimit }),
+        ...(storyLayer?.aad !== undefined && { aad: storyLayer.aad }),
         ...(storyLayer?.reinstatements !== undefined && { reinstatements: storyLayer.reinstatements }),
       },
     })

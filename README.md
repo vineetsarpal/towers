@@ -124,6 +124,8 @@ Set any of these on `:root` or on an element around the chart:
   --rt-gauge-fill: var(--rt-ink);
   --rt-dot-fill: var(--rt-ink);
   --rt-dot-ring: var(--rt-ink-soft);
+  --rt-aad-fill: var(--rt-ink);
+  --rt-aad-ring: var(--rt-ink-soft);
 }
 ```
 
@@ -134,6 +136,8 @@ Layer colours come from the response: a block's `colorOverride` wins, otherwise 
 `--rt-gauge-track` and `--rt-gauge-fill` colour the annual limit gauge. Exhausted Layers use `--rt-surface` to soften the Layer fill.
 
 `--rt-dot-fill` colours filled reinstatement dots. `--rt-dot-ring` colours the outline of hollow dots.
+
+`--rt-aad-fill` and `--rt-aad-ring` colour the fill and outline of the annual aggregate deductible bucket.
 
 ## Documentation
 

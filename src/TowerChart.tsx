@@ -47,7 +47,16 @@ type ReinstatementState = {
   label: string
 }
 
+type AadState = {
+  aad: number
+  used: number
+  left: number
+  full: boolean
+  label: string
+}
+
 type CoverState = {
+  aad: AadState | null
   limit: LimitState | null
   dots: ReinstatementState | null
 }
@@ -69,7 +78,16 @@ function coverState(view: LayerView | undefined, isXol: boolean): CoverState | n
     }
   }
   const dots = count > 0 ? { count, used, label: `${used} of ${count} reinstatements used` } : null
-  return limit || dots ? { limit, dots } : null
+  let bucket: AadState | null = null
+  const { aad } = view
+  if (aad !== undefined && aad > 0) {
+    const left = Math.max(0, Math.min(aad, view.after.aadLeft))
+    const used = aad - left
+    const full = left <= EXHAUSTED_EPSILON
+    const label = full ? 'AAD used up' : `${formatAmount(used)} of ${formatAmount(aad)} AAD absorbed`
+    bucket = { aad, used, left, full, label }
+  }
+  return limit || dots || bucket ? { limit, dots, aad: bucket } : null
 }
 
 function recoveryLabel(view: LayerView, cover: CoverState | null) {
@@ -79,7 +97,8 @@ function recoveryLabel(view: LayerView, cover: CoverState | null) {
   const reinstatements = cover?.dots?.label ?? `${reinstatementsUsed} reinstatements used`
   const riskPayment = view.paidForRisk === view.paid ? '' : ` ${formatAmount(view.paidForRisk)} paid for this risk.`
   const ourShare = view.ourShare === undefined ? '' : ` ${formatAmount(view.ourShare)} Our share.`
-  const summary = `${limit?.prefix ?? ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${annualLimit}, ${reinstatements}.${riskPayment}${ourShare}`
+  const aad = cover?.aad ? ` ${cover.aad.label}.` : ''
+  const summary = `${limit?.prefix ?? ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${annualLimit}, ${reinstatements}.${riskPayment}${ourShare}${aad}`
   const lineSummary = view.byLine?.length
     ? `Lines: ${view.byLine.map(({ reinsurer, amount }) => `${reinsurer} ${formatAmount(amount)}`).join(', ')}.`
     : undefined
@@ -109,6 +128,21 @@ function ReinstatementDots({ count, used, label }: ReinstatementState) {
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className={i < used ? 'rt-dot rt-dot-filled' : 'rt-dot'} />
       ))}
+    </span>
+  )
+}
+
+function AadBucket({ aad, used, label }: AadState) {
+  return (
+    <span
+      className="rt-aad-bucket"
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={aad}
+      aria-valuenow={used}
+    >
+      <span className="rt-aad-fill" style={{ height: `${used / aad * 100}%` }} />
     </span>
   )
 }
@@ -319,6 +353,7 @@ export default function TowerChart({
                     {badge}
                     {cover.limit && <LimitGauge limit={cover.limit} />}
                     {cover.dots && <ReinstatementDots {...cover.dots} />}
+                    {cover.aad && <AadBucket {...cover.aad} />}
                     {cover.limit?.exhausted && <span className="rt-recovery-exhausted">Exhausted</span>}
                   </span>
                   <span className="rt-caption-label">{c.text}</span>

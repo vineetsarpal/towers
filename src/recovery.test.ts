@@ -63,7 +63,7 @@ describe('layerViews', () => {
     const updated = {
       ...story,
       layers: [
-        { contractRef: 'River XL', layerRef: 'L1', aggregateLimit: 200, reinstatements: 2 },
+        { contractRef: 'River XL', layerRef: 'L1', aggregateLimit: 200, aad: 10, reinstatements: 2 },
         { contractRef: 'Overflow XL', layerRef: 'L1', aggregateLimit: 500, reinstatements: 3 },
         { contractRef: 'River XL', layerRef: 'L2', aggregateLimit: null, reinstatements: 0 },
       ],
@@ -71,7 +71,7 @@ describe('layerViews', () => {
     }
 
     expect(layerViews(updated, { riskId: 'A' })).toMatchObject([
-      { aggregateLimit: 200, reinstatements: 2, after: afterSecond },
+      { aggregateLimit: 200, aad: 10, reinstatements: 2, after: afterSecond },
       { aggregateLimit: null, reinstatements: 0 },
     ])
     expect(layerViews(updated, { riskId: 'A', untilStep: 1 })).toMatchObject([
