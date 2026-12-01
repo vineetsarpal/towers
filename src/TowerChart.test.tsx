@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { TowerChart } from './index.js'
-import type { HorizontalBand, LayerView, Tower, VerticalBlock } from './index.js'
+import { layerViews, TowerChart } from './index.js'
+import type { HorizontalBand, LayerView, RecoveryStory, StoryStep, Tower, VerticalBlock } from './index.js'
 
 afterEach(cleanup)
 
@@ -120,6 +120,81 @@ it('keeps the gauge and exhaustion status outside the truncating text in a share
   expect(layerText.contains(screen.getByText('Exhausted'))).toBe(false)
 })
 
+it('keeps two filled dots and one hollow dot visible after the gauge in a narrow shared caption row', () => {
+  render(<div style={{ width: 200 }}><TowerChart tower={tower} loss={305} recovery={[{
+    ...report, aggregateLimit: 1000, reinstatements: 3,
+    after: { ...report.after, reinstatementsUsed: 2 },
+  }]} /></div>)
+
+  const dots = screen.getByRole('img', { name: '2 of 3 reinstatements used' })
+  expect(dots.querySelectorAll('.rt-dot')).toHaveLength(3)
+  expect([...dots.children].map((dot) => dot.classList.contains('rt-dot-filled'))).toEqual([true, true, false])
+  expect(dots.previousElementSibling).toBe(screen.getByRole('meter'))
+  expect(dots.parentElement?.classList.contains('rt-caption-status')).toBe(true)
+  const caption = dots.closest('.rt-caption')
+  expect(caption?.parentElement?.classList.contains('rt-caption-row')).toBe(true)
+  expect(caption?.nextElementSibling).toBe(screen.getByText('↑ 50 above'))
+  const layerText = screen.getByText(/^Working XL, 200 xs/)
+  expect(layerText.classList.contains('rt-caption-label')).toBe(true)
+  expect(layerText.contains(dots)).toBe(false)
+  expect(screen.getByTitle(/^Working XL/).title).toContain('2 of 3 reinstatements used.')
+})
+
+it('empties a dot when a reduction releases a reinstatement', () => {
+  const first: StoryStep = {
+    step: 1, lossId: 'initial', claimId: 'claim', eventId: 'event', riskId: 'A', date: '2026-01-01',
+    inuringStage: 1, contractRef: report.contractRef, layerRef: report.layerRef,
+    basis: 'CLM', occurrenceKey: 'CLM:claim', input: { before: 0, after: 300 },
+    belowAttachment: 100, absorbedByAad: 0, paid: 200, blockedByLimit: 0,
+    aboveLimit: 0, notCovered: 0, outsideCession: 0, blockedBy: null,
+    ceded: 200, retained: 0, reinstatementPremium: 0,
+    before: { limitLeft: 600, aadLeft: 0, reinstatementsUsed: 0 },
+    after: { limitLeft: 400, aadLeft: 0, reinstatementsUsed: 2 },
+  }
+  const reduction: StoryStep = {
+    ...first, step: 2, lossId: 'reduction', date: '2026-01-02',
+    input: { before: 300, after: 250 }, belowAttachment: 0, paid: -50, ceded: -50,
+    before: first.after, after: { ...first.after, limitLeft: 450, reinstatementsUsed: 1 },
+  }
+  const story: RecoveryStory = {
+    stages: [], events: [], steps: [first, reduction],
+    layers: [{ contractRef: first.contractRef, layerRef: first.layerRef, aggregateLimit: null, reinstatements: 3 }],
+  }
+  const chart = (untilStep: number) =>
+    <TowerChart tower={tower} recovery={layerViews(story, { riskId: 'A', untilStep })} />
+
+  const { rerender } = render(chart(1))
+  const initialDots = screen.getByRole('img', { name: '2 of 3 reinstatements used' })
+  expect(initialDots.querySelectorAll('.rt-dot-filled')).toHaveLength(2)
+  expect(initialDots.previousElementSibling).toBe(screen.getByLabelText('Inuring stage 1'))
+
+  rerender(chart(2))
+  const reducedDots = screen.getByRole('img', { name: '1 of 3 reinstatements used' })
+  expect(reducedDots.querySelectorAll('.rt-dot')).toHaveLength(3)
+  expect(reducedDots.querySelectorAll('.rt-dot-filled')).toHaveLength(1)
+})
+
+it('fills every dot when the reported usage exceeds the reinstatement count', () => {
+  render(<TowerChart tower={tower} recovery={[{
+    ...report, reinstatements: 2, after: { ...report.after, reinstatementsUsed: 3 },
+  }]} />)
+
+  const dots = screen.getByRole('img', { name: '3 of 2 reinstatements used' })
+  expect(dots.querySelectorAll('.rt-dot-filled')).toHaveLength(2)
+  expect(dots.children).toHaveLength(2)
+})
+
+it.each<{ name: string; recovery?: LayerView[] }>([
+  { name: 'zero reinstatements', recovery: [{ ...report, reinstatements: 0 }] },
+  { name: 'no reinstatement count', recovery: [report] },
+  { name: 'an unmatched Layer', recovery: [{ ...report, contractRef: 'Other XL', reinstatements: 3 }] },
+  { name: 'no recovery' },
+])('omits the dots with $name', ({ recovery }) => {
+  render(<TowerChart tower={tower} recovery={recovery} />)
+
+  expect(screen.queryByRole('img', { name: /^\d+ of \d+ reinstatements used$/ })).toBeNull()
+})
+
 it('omits the gauge without an aggregate limit or without recovery', () => {
   const { rerender } = render(<TowerChart tower={tower} recovery={[{
     ...report, aggregateLimit: null, after: { ...report.after, limitLeft: null },
@@ -163,7 +238,8 @@ it('draws the input of an unlimited proportional Layer across its share', () => 
   expect(screen.getByTitle(/^Quota share/).style.width).toBe('40%')
   expect(screen.getByText('Gross loss 120')).toBeTruthy()
 
-  rerender(<TowerChart tower={unlimitedTower} recovery={[{ ...report, aggregateLimit: 1000 }]} />)
+  rerender(<TowerChart tower={unlimitedTower} recovery={[{ ...report, aggregateLimit: 1000, reinstatements: 3 }]} />)
   expect(screen.queryByRole('meter')).toBeNull()
+  expect(screen.queryByRole('img', { name: '1 of 3 reinstatements used' })).toBeNull()
   expect(screen.getByTitle(/^Quota share/).classList.contains('rt-exhausted')).toBe(false)
 })

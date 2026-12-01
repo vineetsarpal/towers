@@ -56,12 +56,17 @@ function limitState(view: LayerView | undefined, isXol: boolean): LimitState | n
   }
 }
 
+function reinstatementsLabel(used: number, count?: number) {
+  return `${count === undefined ? used : `${used} of ${count}`} reinstatements used`
+}
+
 function recoveryLabel(view: LayerView, limit: LimitState | null) {
   const { limitLeft, reinstatementsUsed } = view.after
   const annualLimit = limit?.label ?? (limitLeft === null ? 'No aggregate limit' : `${formatAmount(limitLeft)} limit left`)
+  const reinstatements = reinstatementsLabel(reinstatementsUsed, view.reinstatements)
   const riskPayment = view.paidForRisk === view.paid ? '' : ` ${formatAmount(view.paidForRisk)} paid for this risk.`
   const ourShare = view.ourShare === undefined ? '' : ` ${formatAmount(view.ourShare)} Our share.`
-  const summary = `${limit?.prefix ?? ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${annualLimit}, ${reinstatementsUsed} reinstatements used.${riskPayment}${ourShare}`
+  const summary = `${limit?.prefix ?? ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${annualLimit}, ${reinstatements}.${riskPayment}${ourShare}`
   const lineSummary = view.byLine?.length
     ? `Lines: ${view.byLine.map(({ reinsurer, amount }) => `${reinsurer} ${formatAmount(amount)}`).join(', ')}.`
     : undefined
@@ -69,22 +74,29 @@ function recoveryLabel(view: LayerView, limit: LimitState | null) {
 }
 
 function LimitGauge({ limit }: { limit: LimitState }) {
-  const { limitLeft, aggregateLimit, exhausted, prefix, label } = limit
+  const { limitLeft, aggregateLimit, prefix, label } = limit
   const value = Math.max(0, Math.min(aggregateLimit, limitLeft))
   return (
-    <>
-      <span
-        className="rt-limit-gauge"
-        role="meter"
-        aria-label={`${prefix}${label}`}
-        aria-valuemin={0}
-        aria-valuemax={aggregateLimit}
-        aria-valuenow={value}
-      >
-        <span className="rt-gauge-fill" style={{ width: `${value / aggregateLimit * 100}%` }} />
-      </span>
-      {exhausted && <span className="rt-recovery-exhausted">Exhausted</span>}
-    </>
+    <span
+      className="rt-limit-gauge"
+      role="meter"
+      aria-label={`${prefix}${label}`}
+      aria-valuemin={0}
+      aria-valuemax={aggregateLimit}
+      aria-valuenow={value}
+    >
+      <span className="rt-gauge-fill" style={{ width: `${value / aggregateLimit * 100}%` }} />
+    </span>
+  )
+}
+
+function ReinstatementDots({ count, used }: { count: number; used: number }) {
+  return (
+    <span className="rt-reinstatement-dots" role="img" aria-label={reinstatementsLabel(used, count)}>
+      {Array.from({ length: count }, (_, i) => (
+        <span key={i} className={i < used ? 'rt-dot rt-dot-filled' : 'rt-dot'} />
+      ))}
+    </span>
   )
 }
 
@@ -278,21 +290,29 @@ export default function TowerChart({
           const left = `${c.x0 * 100}%`
           const right = `${(1 - c.x1) * 100}%`
           const limit = limitState(c.recovery, c.isXol === true)
+          const count = c.recovery?.reinstatements ?? 0
+          const dots = c.isXol && c.recovery && count > 0
+            ? <ReinstatementDots count={count} used={c.recovery.after.reinstatementsUsed} />
+            : null
+          const hasStatus = limit !== null || dots !== null
+          const captionStatus = limit ? ' rt-caption-gauged' : dots ? ' rt-caption-dotted' : ''
           const aboveLimit = c.recovery?.aboveLimit ?? 0
           // A marker moved inside to clear the gross loss flag shares the caption's row.
-          const shareRow = limit !== null && markInside && aboveLimit > 0
+          const shareRow = hasStatus && markInside && aboveLimit > 0
           const badge = c.recovery && (
             <span className="rt-recovery-stage" role="img" aria-label={`Inuring stage ${c.recovery.inuringStage}`}>
               {c.recovery.inuringStage}
             </span>
           )
           const caption = (
-            <span className={limit ? 'rt-caption rt-caption-gauged' : 'rt-caption'} style={shareRow ? undefined : { maxWidth: width, bottom, left }}>
-              {limit ? (
+            <span className={`rt-caption${captionStatus}`} style={shareRow ? undefined : { maxWidth: width, bottom, left }}>
+              {hasStatus ? (
                 <>
                   <span className="rt-caption-status">
                     {badge}
-                    <LimitGauge limit={limit} />
+                    {limit && <LimitGauge limit={limit} />}
+                    {dots}
+                    {limit?.exhausted && <span className="rt-recovery-exhausted">Exhausted</span>}
                   </span>
                   <span className="rt-caption-label">{c.text}</span>
                 </>
