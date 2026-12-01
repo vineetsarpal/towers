@@ -68,7 +68,6 @@ it('falls back when the stage label is missing', () => {
   expect(stepCaption({ ...step, inuringStage: 2 }, story)).toBe('Stage 2 L2 no change.')
 })
 
-
 it('describes a re-offer and keeps the other sentences', () => {
   expect(stepCaption({
     ...step, paid: 75, blockedByLimit: -75, blockedBy: 'annual', reofferedBy: 'claim-a-cut',
