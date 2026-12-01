@@ -289,6 +289,23 @@ describe('ClaimStory', () => {
     expect(button('Next').disabled).toBe(true)
   })
 
+  it('lands on the last Step again after a manual Step move and an uncontrolled Event change', () => {
+    render(<ClaimStory data={data} story={story} />)
+    click('Previous step')
+    expect(cutoff()).toBe('1')
+    click('Next')
+    click('Previous')
+    expect(button('Next step').disabled).toBe(true)
+    expect(cutoff()).toBe('3')
+  })
+
+  it('uses the snapshot cutoff when the last Step is selected again by hand', () => {
+    render(<ClaimStory data={data} story={story} />)
+    click('Previous step')
+    click('Next step')
+    expect(cutoff()).toBe('3')
+  })
+
   it('renders only a message for an empty story', () => {
     const { container } = render(<ClaimStory data={data} story={{ events: [], steps: [], stages: [] }} />)
     expect(container.textContent).toBe('No Events in this story.')

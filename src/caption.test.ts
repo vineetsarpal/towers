@@ -17,6 +17,8 @@ it.each<[string, Partial<StoryStep>, string]>([
   ['AAD absorption', { absorbedByAad: 40 }, '40 absorbed by the AAD.'],
   ['AAD return', { absorbedByAad: -40 }, '40 of AAD given back.'],
   ['annual block', { blockedByLimit: 20, blockedBy: 'annual' }, '20 blocked: annual limit used up.'],
+  ['block without a reason', { blockedByLimit: 20 }, '20 blocked: limit used up.'],
+  ['float noise', { paid: 1e-12, absorbedByAad: -1e-12, aboveLimit: 1e-12 }, 'no change.'],
   ['event block', { blockedByLimit: 20, blockedBy: 'event' }, '20 blocked: event limit used up.'],
   ['above the limit', { aboveLimit: 50 }, '50 above the limit.'],
   ['outside the period', { notCovered: 50 }, '50 not covered (outside the Contract period).'],

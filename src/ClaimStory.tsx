@@ -155,7 +155,7 @@ export default function ClaimStory({
         )}
       </div>
       {currentStep && <p className="rt-claim-story-caption" aria-live="polite">{stepCaption(currentStep, story)}</p>}
-      <Towers data={data} story={story} untilStep={selection ? currentStep.step : cutoff} riskId={riskId} scale={scale} height={height} legend />
+      <Towers data={data} story={story} untilStep={selection && stepIndex < steps.length - 1 ? currentStep.step : cutoff} riskId={riskId} scale={scale} height={height} legend />
       <div>
         <p className="rt-claim-story-heading">{event.key}: recovery waterfall</p>
         <RecoveryWaterfall event={event} stages={stages} currency={currency} />
