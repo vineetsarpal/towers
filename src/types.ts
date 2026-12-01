@@ -76,3 +76,80 @@ export type LayerTerms = {
   aad?: number | null
   accumulateBasis?: string | null
 }
+
+export interface StoryPosition {
+  /** Null when the Layer has no aggregate limit. */
+  limitLeft: number | null
+  aadLeft: number
+  reinstatementsUsed: number
+}
+
+export interface StoryStage {
+  /** 1-based position in the inuring order. */
+  inuringStage: number
+  rank: number
+  /**
+   * From the stage's Layers: 'Proportional', 'Per-risk and per-claim XL',
+   * 'Per-event XL', 'Aggregate XL', or 'Stage n' for a mixed stage.
+   */
+  label: string
+}
+
+export interface StoryStep {
+  /** 1-based, in story order. */
+  step: number
+  lossId: string
+  claimId: string | null
+  eventId: string | null
+  riskId: string
+  date: string
+  inuringStage: number
+  contractRef: string
+  layerRef: string
+  basis: 'proportional' | 'CLM' | 'RSK' | 'EVT' | 'AGR'
+  occurrenceKey: string
+  /** The occurrence's running input for this Layer. */
+  input: { before: number; after: number }
+  belowAttachment: number
+  absorbedByAad: number
+  paid: number
+  blockedByLimit: number
+  aboveLimit: number
+  notCovered: number
+  outsideCession: number
+  blockedBy: 'annual' | 'event' | null
+  ceded: number
+  retained: number
+  reinstatementPremium: number
+  before: StoryPosition
+  after: StoryPosition
+}
+
+export interface StoryEvent {
+  /** The Event ID, or the Loss ID for a Loss without an Event. */
+  key: string
+  gross: number
+  stages: { inuringStage: number; ceded: number }[]
+  netRetained: number
+}
+
+export interface RecoveryStory {
+  stages: StoryStage[]
+  steps: StoryStep[]
+  events: StoryEvent[]
+}
+
+export interface LayerView {
+  contractRef: string
+  layerRef: string
+  inuringStage: number
+  /** The latest running input for this Risk's latest occurrence on the Layer. */
+  input: number
+  absorbedByAad: number
+  paid: number
+  blockedByLimit: number
+  aboveLimit: number
+  paidForRisk: number
+  /** The latest position on the Layer across all Risks. */
+  after: StoryPosition
+}

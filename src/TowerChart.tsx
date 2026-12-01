@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
-import type { Tower } from './types.js'
+import { Fragment, useMemo } from 'react'
+import { recoveryLayerKey } from './recovery.js'
+import type { LayerView, Tower, VerticalBlock } from './types.js'
 import { assignFills, blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, towerShapes, towerTop } from './tower.js'
+import type { Shape } from './tower.js'
 
 const LINE = 15
 /** Where the highest finite limit sits when unlimited layers need room to run past it. */
@@ -18,6 +20,8 @@ export type TowerChartProps = {
   onSelect?: (key: string | null) => void
   /** Draws a loss of this amount up the tower. */
   loss?: number | null
+  /** Adds the amounts and inuring stage from a Claim story to each matching Layer. */
+  recovery?: LayerView[]
   /** 'amount' draws heights to scale; 'even' gives every band the same height. */
   scale?: ScaleMode
   /** Plot height in pixels. */
@@ -27,21 +31,84 @@ export type TowerChartProps = {
 export const statusClass = (status: string | null | undefined) =>
   status ? `rt-status-${status.replace(/\s+/g, '-')}` : ''
 
+function recoveryLabel(view: LayerView): string {
+  const limit = view.after.limitLeft === null ? 'No aggregate limit' : `${formatAmount(view.after.limitLeft)} limit left`
+  const riskPayment = view.paidForRisk === view.paid ? '' : ` ${formatAmount(view.paidForRisk)} paid for this risk.`
+  return `${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${limit}, ${view.after.reinstatementsUsed} reinstatements used.${riskPayment}`
+}
+
+function RecoveryOverlay({ shape, view, y, label }: {
+  shape: Shape
+  view: LayerView
+  y: (amount: number | null) => number
+  label: string
+}) {
+  const bottom = y(shape.from)
+  const height = y(shape.to) - bottom
+  if (height <= 0) return null
+
+  const percent = (amount: number) => Math.max(0, Math.min(100, (y(amount) - bottom) / height * 100))
+  const xol = shape.block.layerType === 'XOL'
+  const attachment = shape.block.lowerLimit
+  const aadTop = attachment + Math.max(0, view.absorbedByAad)
+  const paidTop = aadTop + Math.max(0, view.paid)
+  const parts = xol ? [
+    { name: 'aad', from: attachment, to: aadTop },
+    { name: 'paid', from: aadTop, to: paidTop },
+    { name: 'blocked', from: paidTop, to: paidTop + Math.max(0, view.blockedByLimit), text: 'limit used up' },
+  ] : [{ name: 'paid', from: 0, to: view.input }]
+  const input = percent(view.input)
+
+  return (
+    <span className="rt-recovery-overlay">
+      {parts.map(({ name, from, to, text }) => {
+        const start = percent(from)
+        const size = percent(to) - start
+        return size > 0 && (
+          <span
+            key={name}
+            className={`rt-recovery-part rt-recovery-${name}`}
+            style={{ bottom: `${start}%`, height: `${size}%` }}
+            role="img"
+            aria-label={label}
+          >
+            {text}
+          </span>
+        )
+      })}
+      {xol && <span className="rt-recovery-input" style={{ bottom: `${input}%`, marginBottom: input === 100 ? -1 : undefined }} />}
+    </span>
+  )
+}
+
 export default function TowerChart({
   tower,
   fills,
   selectedKey = null,
   onSelect,
   loss = null,
+  recovery,
   scale = 'amount',
   height: HEIGHT = 420,
 }: TowerChartProps) {
   const shapes = useMemo(() => towerShapes(tower), [tower])
-  const captions = useMemo(() => layerCaptions(shapes), [shapes])
+  const recoveryFor = useMemo(() => {
+    const byLayer = new Map(recovery?.map((view) => [recoveryLayerKey(view), view]))
+    return (block: VerticalBlock) =>
+      block.isRetention && !isLayerCedant(block) ? undefined : byLayer.get(recoveryLayerKey(block))
+  }, [recovery])
+  const captions = useMemo(() => layerCaptions(shapes, recoveryFor), [shapes, recoveryFor])
   const ownFills = useMemo(() => fills ?? assignFills([tower]), [fills, tower])
   const top = towerTop(tower)
   const hasOpenTop = tower.unlimitedBands.length > 0
   const finiteTop = top === 0 ? 0 : hasOpenTop ? OPEN_TOP_AT : 1
+  // Give finite recovery amounts on open-ended Layers room beyond the last finite tick.
+  const openRecoveries = captions.filter((c) => c.to === null && c.recovery)
+  const openRecoveryTop = Math.max(
+    top,
+    top === 0 && openRecoveries.length > 0 ? loss ?? 0 : 0,
+    ...openRecoveries.map((c) => c.recovery?.input ?? 0),
+  )
 
   const limits = useMemo(
     () => [...new Set([0, ...tower.bands.flatMap((b) => [b.hyFrom, b.hyTo ?? 0])])].sort((a, b) => a - b),
@@ -51,6 +118,9 @@ export default function TowerChart({
   /** Amount → height up the plot, 0 to 1. */
   const y = (amount: number | null): number => {
     if (amount === null) return 1
+    if (amount > top && openRecoveryTop > top) {
+      return finiteTop + (1 - finiteTop) * (Math.min(amount, openRecoveryTop) - top) / (openRecoveryTop - top)
+    }
     if (top === 0) return 0
     if (scale === 'amount') return (Math.min(amount, top) / top) * finiteTop
     // Even bands: every band gets the same height, whatever its size.
@@ -69,7 +139,8 @@ export default function TowerChart({
     if (!last || (at - last.at) * HEIGHT >= 16) ticks.push({ amount, at })
   }
 
-  const lossAt = loss !== null && top > 0 ? y(Math.min(loss, top)) : null
+  const lossTop = top || openRecoveryTop
+  const lossAt = loss !== null && lossTop > 0 ? y(Math.min(loss, lossTop)) : null
 
   return (
     <div className="rt-chart">
@@ -88,8 +159,10 @@ export default function TowerChart({
           const bottom = y(shape.from)
           const height = y(shape.to) - bottom
           const key = layerKey(block)
+          const view = recoveryFor(block)
+          const captionKey = view ? recoveryLayerKey(view) : key
           // A block under its layer's caption leaves room for it.
-          const captioned = captions.some((c) => c.key === key && c.x0 < shape.x1 && c.x1 > shape.x0)
+          const captioned = captions.some((c) => c.key === captionKey && c.x0 < shape.x1 && c.x1 > shape.x0)
           const room = height * HEIGHT - 4 - (captioned ? 2 * LINE : 0)
           const labels = blockLines(block)
           const lines = labels.slice(0, Math.max(1, Math.floor(room / LINE)))
@@ -112,15 +185,18 @@ export default function TowerChart({
           }
           const state = selectedKey === null ? '' : selectedKey === key ? ' is-selected' : ' is-dimmed'
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
+          const summary = view ? recoveryLabel(view) : undefined
           const layer = {
-            className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}`,
+            className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}`,
             style: layerCedant ? style : { ...style, backgroundColor: ownFills.get(block.colorKey) },
-            title: [block.layerName, ...labels].filter((v, i, all) => all.indexOf(v) === i).join('\n'),
+            title: [block.layerName, ...labels, ...(summary ? [summary] : [])].filter((v, i, all) => all.indexOf(v) === i).join('\n'),
           }
+          const overlay = view && summary && <RecoveryOverlay shape={shape} view={view} y={y} label={summary} />
           if (!onSelect) {
             return (
               <div key={shape.id} {...layer}>
                 {text}
+                {overlay}
               </div>
             )
           }
@@ -129,7 +205,7 @@ export default function TowerChart({
               key={shape.id}
               type="button"
               {...layer}
-              aria-label={layerCedant ? `${block.layerName ?? key}, ${labels[0]}` : undefined}
+              aria-label={view ? layer.title : layerCedant ? `${block.layerName ?? key}, ${labels[0]}` : undefined}
               aria-pressed={selectedKey === key}
               onClick={(e) => {
                 e.stopPropagation()
@@ -137,25 +213,45 @@ export default function TowerChart({
               }}
             >
               {text}
+              {overlay}
             </button>
           )
         })}
 
-        {captions.map((c) => (
-          <span
-            key={c.key}
-            className="rt-caption"
-            style={{ left: `${c.x0 * 100}%`, maxWidth: `${(c.x1 - c.x0) * 100}%`, bottom: `${y(c.to) * 100}%` }}
-          >
-            {c.text}
-          </span>
-        ))}
+        {captions.map((c) => {
+          const at = y(c.to)
+          const markInside = lossAt !== null && lossAt >= at && (lossAt - at) * HEIGHT < 18
+          const size = { maxWidth: `${(c.x1 - c.x0) * 100}%`, bottom: `${at * 100}%` }
+          return (
+            <Fragment key={c.key}>
+              <span
+                className="rt-caption"
+                style={{ ...size, left: `${c.x0 * 100}%` }}
+              >
+                {c.recovery && (
+                  <span className="rt-recovery-stage" role="img" aria-label={`Inuring stage ${c.recovery.inuringStage}`}>
+                    {c.recovery.inuringStage}
+                  </span>
+                )}
+                {c.text}
+              </span>
+              {c.recovery && c.recovery.aboveLimit > 0 && (
+                <span
+                  className={`rt-recovery-above${markInside ? ' rt-recovery-above-inside' : ''}`}
+                  style={{ ...size, right: `${(1 - c.x1) * 100}%` }}
+                >
+                  ↑ {formatAmount(c.recovery.aboveLimit)} above
+                </span>
+              )}
+            </Fragment>
+          )
+        })}
 
         {lossAt !== null && loss !== null && (
-          <div className="rt-loss" style={{ height: `${lossAt * 100}%` }}>
+          <div className={recovery ? 'rt-loss rt-loss-gross' : 'rt-loss'} style={{ height: `${lossAt * 100}%` }}>
             <span className="rt-loss-flag">
-              Loss {formatAmount(loss)}
-              {loss > top ? `, ${formatAmount(loss - top)} above the tower` : ''}
+              {recovery ? 'Gross loss' : 'Loss'} {formatAmount(loss)}
+              {loss > lossTop ? `, ${formatAmount(loss - lossTop)} above the tower` : ''}
             </span>
           </div>
         )}

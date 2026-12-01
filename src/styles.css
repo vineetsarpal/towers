@@ -11,6 +11,9 @@
   --rt-rule: #e8ebf0;
   --rt-retention: #d5d9df;
   --rt-loss: #b3261e;
+  --rt-paid: rgba(22, 32, 51, 0.24);
+  --rt-unpaid-hatch: rgba(22, 32, 51, 0.32);
+  --rt-input-line: var(--rt-ink);
   --rt-quote-outline: var(--rt-ink);
 }
 
@@ -144,6 +147,57 @@ button.rt-shape:hover { filter: brightness(0.96); }
   pointer-events: none;
 }
 
+.rt-shape-recovery { isolation: isolate; }
+.rt-recovery-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.rt-recovery-part,
+.rt-recovery-input { position: absolute; left: 0; right: 0; }
+.rt-recovery-paid { background-color: var(--rt-paid); }
+.rt-recovery-aad,
+.rt-recovery-blocked {
+  background-image: repeating-linear-gradient(135deg, var(--rt-unpaid-hatch) 0 2px, transparent 2px 6px);
+}
+.rt-recovery-blocked {
+  align-content: end;
+  overflow: hidden;
+  padding: 0 4px;
+  color: var(--rt-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rt-recovery-input { height: 1px; background-color: var(--rt-input-line); }
+.rt-recovery-stage {
+  display: inline-block;
+  min-width: 14px;
+  margin-right: 4px;
+  padding: 0 2px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  line-height: 12px;
+  text-align: center;
+}
+.rt-recovery-above {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  padding: 1px 4px;
+  background-color: var(--rt-surface);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rt-recovery-above-inside { z-index: 4; transform: translateY(100%); }
+
 .rt-loss {
   position: absolute;
   left: 0;
@@ -154,6 +208,7 @@ button.rt-shape:hover { filter: brightness(0.96); }
   background: repeating-linear-gradient(45deg, rgba(179, 38, 30, 0.16) 0 2px, transparent 2px 7px);
   border-top: 2px solid var(--rt-loss);
 }
+.rt-loss-gross { background: none; }
 .rt-loss-flag {
   position: absolute;
   right: 0;
@@ -169,3 +224,35 @@ button.rt-shape:hover { filter: brightness(0.96); }
 @media (prefers-reduced-motion: no-preference) {
   .rt-shape { transition: filter 120ms, opacity 120ms; }
 }
+
+/* ─── Recovery waterfall ───────────────────────────────────────────────────── */
+
+.rt-waterfall {
+  display: grid;
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr) max-content;
+  grid-auto-rows: minmax(24px, auto);
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--rt-ink);
+  font-family: var(--rt-font);
+  font-size: 12px;
+}
+.rt-waterfall > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+}
+.rt-waterfall-total { font-weight: 600; }
+.rt-waterfall-track { position: relative; height: 60%; }
+.rt-waterfall-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-color: var(--rt-ink-soft);
+}
+.rt-waterfall-stage .rt-waterfall-bar { background-color: var(--rt-paid); }
+.rt-waterfall-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

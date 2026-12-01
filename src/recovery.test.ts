@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { layerViews } from './index.js'
+import type { RecoveryStory, StoryStep } from './index.js'
+
+const opening = { limitLeft: 200, aadLeft: 10, reinstatementsUsed: 0 }
+const afterFirst = { limitLeft: 190, aadLeft: 0, reinstatementsUsed: 0 }
+const afterSecond = { limitLeft: 160, aadLeft: 0, reinstatementsUsed: 1 }
+
+const first: StoryStep = {
+  step: 1,
+  lossId: 'river-1',
+  claimId: null,
+  eventId: 'river',
+  riskId: 'A',
+  date: '2026-02-01',
+  inuringStage: 2,
+  contractRef: 'River XL',
+  layerRef: 'L1',
+  basis: 'EVT',
+  occurrenceKey: 'EVT:river',
+  input: { before: 0, after: 40 },
+  belowAttachment: 20,
+  absorbedByAad: 10,
+  paid: 10,
+  blockedByLimit: 0,
+  aboveLimit: 0,
+  notCovered: 0,
+  outsideCession: 0,
+  blockedBy: null,
+  ceded: 10,
+  retained: 0,
+  reinstatementPremium: 0,
+  before: opening,
+  after: afterFirst,
+}
+
+const second: StoryStep = {
+  ...first,
+  step: 2,
+  lossId: 'river-2',
+  riskId: 'B',
+  date: '2026-02-02',
+  input: { before: 40, after: 100 },
+  belowAttachment: 0,
+  absorbedByAad: 0,
+  paid: 30,
+  blockedByLimit: 20,
+  aboveLimit: 10,
+  blockedBy: 'event',
+  ceded: 30,
+  before: afterFirst,
+  after: afterSecond,
+}
+
+const story: RecoveryStory = {
+  stages: [{ inuringStage: 2, rank: 20, label: 'Event XL' }],
+  steps: [first, second],
+  events: [{ key: 'river', gross: 100, stages: [{ inuringStage: 2, ceded: 40 }], netRetained: 60 }],
+}
+
+describe('layerViews', () => {
+  it('shows whole-event amounts with each Risk’s own payment', () => {
+    const occurrence = {
+      contractRef: 'River XL', layerRef: 'L1', inuringStage: 2, input: 100,
+      absorbedByAad: 10, paid: 40, blockedByLimit: 20, aboveLimit: 10, after: afterSecond,
+    }
+
+    expect(layerViews(story, { riskId: 'A' })).toEqual([{ ...occurrence, paidForRisk: 10 }])
+    expect(layerViews(story, { riskId: 'B' })).toEqual([{ ...occurrence, paidForRisk: 30 }])
+  })
+})
+
+it('includes the cutoff step and omits Layers the Risk has not reached', () => {
+  expect(layerViews(story, { riskId: 'A', untilStep: 1 })).toEqual([{
+    contractRef: 'River XL', layerRef: 'L1', inuringStage: 2, input: 40,
+    absorbedByAad: 10, paid: 10, blockedByLimit: 0, aboveLimit: 0, paidForRisk: 10, after: afterFirst,
+  }])
+  expect(layerViews(story, { riskId: 'B', untilStep: 1 })).toEqual([])
+  expect(layerViews(story, { riskId: 'C' })).toEqual([])
+})
+
+it('keeps occurrence totals separate from the latest Layer position', () => {
+  const latestPosition = { limitLeft: 152, aadLeft: 0, reinstatementsUsed: 1 }
+  const laterEvent: StoryStep = {
+    ...first, step: 3, lossId: 'creek-1', eventId: 'creek', occurrenceKey: 'EVT:creek',
+    input: { before: 0, after: 30 }, absorbedByAad: 0, paid: 10, ceded: 10,
+    before: afterSecond, after: { ...latestPosition, limitLeft: 150 },
+  }
+  const reduction: StoryStep = {
+    ...laterEvent, step: 4, lossId: 'creek-2', claimId: 'claim-1',
+    input: { before: 30, after: 28 }, belowAttachment: 0, paid: -2, ceded: -2,
+    before: laterEvent.after, after: latestPosition,
+  }
+  const otherContract: StoryStep = { ...first, step: 5, contractRef: 'Overflow XL' }
+  const updated = { ...story, steps: [...story.steps, laterEvent, reduction, otherContract] }
+
+  expect(layerViews(updated, { riskId: 'A' })).toEqual([
+    {
+      contractRef: 'River XL', layerRef: 'L1', inuringStage: 2, input: 28,
+      absorbedByAad: 0, paid: 8, blockedByLimit: 0, aboveLimit: 0, paidForRisk: 8, after: latestPosition,
+    },
+    {
+      contractRef: 'Overflow XL', layerRef: 'L1', inuringStage: 2, input: 40,
+      absorbedByAad: 10, paid: 10, blockedByLimit: 0, aboveLimit: 0, paidForRisk: 10, after: afterFirst,
+    },
+  ])
+  expect(layerViews(updated, { riskId: 'B' })).toEqual([{
+    contractRef: 'River XL', layerRef: 'L1', inuringStage: 2, input: 100,
+    absorbedByAad: 10, paid: 40, blockedByLimit: 20, aboveLimit: 10, paidForRisk: 30, after: latestPosition,
+  }])
+})

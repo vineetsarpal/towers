@@ -36,6 +36,7 @@ Draws every tower in a response, one section per risk, with a key underneath.
 | `selectedKey` | `string \| null` | own state | The highlighted layer. Pass it to control selection yourself. |
 | `onSelect` | `(key, risk) => void` | | Called when a layer is clicked; `key` is `null` when the selection is cleared. |
 | `loss` | `number \| null` | `null` | Draws a loss of this amount up every tower. |
+| `story` | `RecoveryStory` | | Draws each Risk's view of the Claim story. |
 | `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
 | `height` | `number` | `420` | Plot height of each tower, in pixels. |
 | `legend` | `boolean` | `true` | Show the key. |
@@ -43,7 +44,31 @@ Draws every tower in a response, one section per risk, with a key underneath.
 
 ### `<TowerChart />`
 
-One tower, with no surrounding layout, for when you build the page yourself. It takes `tower` plus the same `selectedKey`, `onSelect`, `loss`, `scale` and `height`. Layers are only clickable when `onSelect` is given. Pass one `fills` map (from `assignFills(towers)`) to several charts so a contract keeps its colour across them.
+One tower, with no surrounding layout, for when you build the page yourself.
+
+| Prop | Type | Default | |
+| --- | --- | --- | --- |
+| `tower` | `Tower` | required | The tower to draw. |
+| `fills` | `Map<string, string>` | colours for this tower | Share a map from `assignFills(towers)` to keep colours consistent across charts. |
+| `selectedKey` | `string \| null` | `null` | The highlighted layer. |
+| `onSelect` | `(key) => void` | | Makes layers clickable. Called with `null` when the selection is cleared. |
+| `loss` | `number \| null` | `null` | Draws a loss of this amount. With `recovery`, the flag reads “Gross loss”. |
+| `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on Layers with matching Contract and Layer references. |
+| `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
+| `height` | `number` | `420` | Plot height in pixels. |
+
+To show a recovery overlay, the tower block and the Claim story must both carry the same Contract and Layer references.
+
+### `<RecoveryWaterfall />`
+
+Shows an Event's gross loss, the amount ceded at each inuring stage and the net amount retained. Use the same stylesheet as the towers.
+
+| Prop | Type | Default | |
+| --- | --- | --- | --- |
+| `event` | `StoryEvent` | required | The Event to draw, from `story.events`. |
+| `stages` | `StoryStage[]` | required | The stage labels, from `story.stages`. |
+| `currency` | `string` | | Appends the currency to each amount. |
+| `height` | `number` | fits the bars | Plot height in pixels. |
 
 ### Helpers
 
@@ -52,6 +77,16 @@ Use the Engine’s `POST /recoveries` for Recovery Estimates for illustration an
 `formatAmount`, `formatPercent`, `layerTerms`, `layerKey` and `assignFills` are exported for building schedules and side panels that match the chart.
 
 `isLayerCedant(block)` (0.3.1 and later) identifies a Layer's cedant block in the reinsurer viewpoint. It returns `false` for retention fillers.
+
+#### `layerViews(story, options)`
+
+Returns a `LayerView[]` for use as `TowerChart.recovery`. Each Layer shows the latest Occurrence for the selected Risk. The amounts cover the whole Occurrence, and `paidForRisk` shows the selected Risk's part. `after` gives the latest Layer position across all Risks.
+
+| Argument | Type | Default | |
+| --- | --- | --- | --- |
+| `story` | `RecoveryStory` | required | The Claim story. |
+| `options.riskId` | `string` | required | The Risk whose Layers to show. |
+| `options.untilStep` | `number` | all steps | The last step to include, using the story's 1-based step number. |
 
 ## Theme
 
@@ -66,10 +101,15 @@ Set any of these on `:root` or on an element around the chart:
   --rt-rule: #e8ebf0;
   --rt-retention: #d5d9df;
   --rt-loss: #b3261e;
+  --rt-paid: rgba(22, 32, 51, 0.24);
+  --rt-unpaid-hatch: rgba(22, 32, 51, 0.32);
+  --rt-input-line: var(--rt-ink);
 }
 ```
 
 Layer colours come from the response: a block's `colorOverride` wins, otherwise each `colorKey` gets a fill from a built-in set.
+
+`--rt-paid` shades the paid fill and the waterfall's stage bars. `--rt-unpaid-hatch` colours the hatching for amounts absorbed by the annual aggregate deductible or blocked by a limit. `--rt-input-line` colours the line for the amount the Layer saw.
 
 ## Documentation
 

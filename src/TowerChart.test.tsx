@@ -1,0 +1,81 @@
+import { afterEach, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { TowerChart } from './index.js'
+import type { HorizontalBand, LayerView, Tower, VerticalBlock } from './index.js'
+
+afterEach(cleanup)
+
+const block = (overrides: Partial<VerticalBlock>): VerticalBlock => ({
+  vBlockNo: 1, layerRef: 'L1', layerName: 'Working XL', layerType: 'XOL', contractRef: 'Maple XL',
+  sharedRiskCount: 1, lowerLimit: 100, upperLimit: 300, layerAmount: 200, share: 100,
+  normalizedShare: 100, participationShare: null, retainedShare: null, order: 100,
+  cededShare: 100, currency: 'USD', accumulateBasis: 'CLM', protection: 'ALL', aad: 50,
+  reinsurer: null, lineStatus: null, isRetention: false, color: '#ccc', colorKey: 'Working XL',
+  colorOverride: null, label: 'Working XL', xSpan: [0, 1], ySpan: [0, 1], isPrimary: true,
+  overlapId: null, ...overrides,
+})
+
+const band = (hyFrom: number, hyTo: number, ...verticalBlocks: VerticalBlock[]): HorizontalBand => ({
+  bandRange: '', hBandNo: 1, hyFrom, hyTo, isUnlimited: false, verticalBlocks,
+})
+
+const report: LayerView = {
+  contractRef: 'Maple XL', layerRef: 'L1', inuringStage: 3, input: 350,
+  absorbedByAad: 50, paid: 100, blockedByLimit: 50, aboveLimit: 50, paidForRisk: 100,
+  after: { limitLeft: 0, aadLeft: 0, reinstatementsUsed: 1 },
+}
+
+const tower: Tower = {
+  towerNo: 1, towerName: 'Tower', unlimitedBands: [],
+  bands: [
+    band(0, 100, block({ layerName: 'Retention', contractRef: null, layerRef: null, isRetention: true })),
+    band(100, 300, block({})),
+    band(300, 400, block({ contractRef: 'Cedar XL', layerName: 'Upper XL', lowerLimit: 300, upperLimit: 400 })),
+  ],
+}
+
+it('stacks XOL parts at their amounts and matches a Layer within its Contract', () => {
+  const { container } = render(<TowerChart tower={tower} recovery={[report]} loss={375} />)
+  const working = screen.getByTitle(/^Working XL/)
+
+  const label = '100 paid of 350 seen. 0 limit left, 1 reinstatements used.'
+  expect(working.title).toContain(label)
+  const [aad, paid, blocked] = screen.getAllByRole('img', { name: label })
+  expect(working.contains(aad) && working.contains(paid) && working.contains(blocked)).toBe(true)
+  expect(Number.parseFloat(aad.style.bottom)).toBeCloseTo(0)
+  expect(Number.parseFloat(aad.style.height)).toBeCloseTo(25)
+  expect(Number.parseFloat(paid.style.bottom)).toBeCloseTo(25)
+  expect(Number.parseFloat(paid.style.height)).toBeCloseTo(50)
+  expect(Number.parseFloat(blocked.style.bottom)).toBeCloseTo(75)
+  expect(Number.parseFloat(blocked.style.height)).toBeCloseTo(25)
+  expect(blocked.textContent).toBe('limit used up')
+  expect(container.querySelector<HTMLElement>('.rt-recovery-input')?.style.bottom).toBe('100%')
+  expect(screen.getByText('↑ 50 above').style.bottom).toBe('75%')
+  expect(screen.getByLabelText('Inuring stage 3').textContent).toBe('3')
+  expect(screen.getByText('Gross loss 375')).toBeTruthy()
+})
+
+it('draws the input of an unlimited proportional Layer across its share', () => {
+  const proportional = block({
+    contractRef: 'Maple XL', layerName: 'Quota share', layerType: 'QSR',
+    lowerLimit: 0, upperLimit: null, xSpan: [0, 0.4],
+  })
+  const unlimitedTower: Tower = {
+    ...tower,
+    bands: [],
+    unlimitedBands: [{
+      ...band(0, 400, proportional), isUnlimited: true, hyTo: null,
+    }],
+  }
+
+  render(<TowerChart tower={unlimitedTower} loss={120} recovery={[{
+    ...report, input: 120, paid: 48, paidForRisk: 48, absorbedByAad: 0, blockedByLimit: 0, aboveLimit: 0,
+    after: { limitLeft: null, aadLeft: 0, reinstatementsUsed: 0 },
+  }]} />)
+
+  const overlay = screen.getByRole('img', { name: /^48 paid of 120 seen/ })
+  expect(overlay.style.bottom).toBe('0%')
+  expect(Number.parseFloat(overlay.style.height)).toBeGreaterThan(0)
+  expect(screen.getByTitle(/^Quota share/).style.width).toBe('40%')
+  expect(screen.getByText('Gross loss 120')).toBeTruthy()
+})
