@@ -335,3 +335,44 @@ button.rt-shape:hover { filter: brightness(0.96); }
 }
 .rt-waterfall-stage .rt-waterfall-bar { background-color: var(--rt-paid); }
 .rt-waterfall-amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.rt-claim-story {
+  display: grid;
+  gap: 12px;
+  color: var(--rt-ink);
+  font-family: var(--rt-font);
+}
+
+.rt-claim-story-events,
+.rt-claim-story-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rt-claim-story-events button,
+.rt-claim-story-controls button {
+  padding: 4px 10px;
+  border: 1px solid var(--rt-ink-soft);
+  border-radius: 4px;
+  background: var(--rt-surface);
+  color: var(--rt-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rt-claim-story-events button[aria-current="true"] {
+  background: var(--rt-ink);
+  color: var(--rt-surface);
+}
+
+.rt-claim-story-controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rt-claim-story-status {
+  margin: 0 0 0 4px;
+  color: var(--rt-ink-soft);
+}

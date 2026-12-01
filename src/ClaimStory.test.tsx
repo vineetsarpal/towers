@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ClaimStory } from './index.js'
+import type { RecoveryStory, StoryStep, TowersResponse } from './types.js'
+
+vi.mock('./Towers.js', () => ({
+  default: ({ untilStep }: { untilStep?: number }) => <output aria-label="Tower cutoff">{untilStep}</output>,
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+const data: TowersResponse = { warnings: [], limitations: [], unlimitedDisplayHeight: 1_000_000, risks: [] }
+const position = { limitLeft: null, aadLeft: 0, reinstatementsUsed: 0 }
+const first: StoryStep = {
+  step: 1, lossId: 'one', eventId: 'River', claimId: null, riskId: 'r1', date: '2026-01-01',
+  inuringStage: 1, contractRef: 'C1', layerRef: 'L1', basis: 'EVT', occurrenceKey: 'EVT:River',
+  input: { before: 0, after: 50 }, belowAttachment: 0, absorbedByAad: 0, paid: 50,
+  blockedByLimit: 0, aboveLimit: 0, notCovered: 0, outsideCession: 0, blockedBy: null,
+  ceded: 50, retained: 0, reinstatementPremium: 0, before: position, after: position,
+}
+const story: RecoveryStory = {
+  stages: [],
+  steps: [
+    first,
+    { ...first, step: 2, lossId: 'Wind', eventId: null, date: '2026-02-01', occurrenceKey: 'EVT:Wind' },
+    { ...first, step: 3, lossId: 'three', date: '2026-03-01' },
+  ],
+  events: [
+    { key: 'River', gross: 2_000, netRetained: 1_900, stages: [] },
+    { key: 'Wind', gross: 500, netRetained: 450, stages: [] },
+    { key: 'Hail', gross: 120, netRetained: 120, stages: [] },
+  ],
+  snapshots: [
+    { eventKey: 'River', untilStep: 3, layers: [] },
+    { eventKey: 'Wind', untilStep: 2, layers: [] },
+    { eventKey: 'Hail', untilStep: 2, layers: [] },
+  ],
+}
+const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name })
+const click = (name: string | RegExp) => fireEvent.click(button(name))
+const cutoff = () => screen.getByLabelText('Tower cutoff').textContent
+const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+describe('ClaimStory', () => {
+  it('lists Events in story order and marks the current Event', () => {
+    render(<ClaimStory data={data} story={story} />)
+    const group = within(screen.getByRole('group', { name: 'Events' }))
+    expect(group.getAllByRole('button').map((event) => event.textContent)).toEqual(['River · 2K', 'Wind · 500', 'Hail · 120'])
+    expect(group.getByRole('button', { current: true })).toBe(button(/River/))
+    expect(screen.getByText('Event 1 of 3: River').getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('moves one Event at a time and disables navigation at the ends', () => {
+    render(<ClaimStory data={data} story={story} />)
+    expect(button('Previous').disabled).toBe(true)
+    click('Next')
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
+    expect(button('Previous').disabled).toBe(false)
+    click('Next')
+    expect(screen.getByText('Event 3 of 3: Hail')).toBeTruthy()
+    expect(button('Next').disabled).toBe(true)
+    click('Previous')
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
+  })
+
+  it('jumps directly to Events, including a lower snapshot cutoff, and updates the waterfall', () => {
+    render(<ClaimStory data={data} story={story} currency="USD" />)
+    expect(cutoff()).toBe('3')
+    click(/Hail/)
+    expect(screen.getByText('Event 3 of 3: Hail')).toBeTruthy()
+    expect(cutoff()).toBe('2')
+    click(/Wind/)
+    const waterfall = within(screen.getByRole('list', { name: 'Recovery waterfall' }))
+    expect(waterfall.getByText('500 USD')).toBeTruthy()
+    expect(cutoff()).toBe('2')
+    click(/River/)
+    expect(cutoff()).toBe('3')
+  })
+
+  it('falls back to the highest matching Step or the previous cutoff, starting at zero', () => {
+    const noSteps = { key: 'Snow', gross: 10, netRetained: 10, stages: [] }
+    render(<ClaimStory data={data} story={{
+      ...story,
+      snapshots: undefined,
+      events: [noSteps, ...story.events],
+      steps: [...story.steps].reverse(),
+    }} />)
+    expect(cutoff()).toBe('0')
+    click('Next')
+    expect(cutoff()).toBe('3')
+    click('Next')
+    expect(cutoff()).toBe('2')
+    click('Next')
+    expect(cutoff()).toBe('2')
+  })
+
+  it('plays at the given interval, stops at the last Event and restarts from the first', () => {
+    vi.useFakeTimers()
+    render(<ClaimStory data={data} story={story} playInterval={100} />)
+    click('Play')
+    tick(99)
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+    tick(1)
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
+    tick(100)
+    expect(screen.getByText('Event 3 of 3: Hail')).toBeTruthy()
+    expect(vi.getTimerCount()).toBe(0)
+    click('Play')
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+    expect(button('Pause')).toBeTruthy()
+  })
+
+  it.each(['Next', /Wind/, 'Pause'])('pauses play on manual action %s', (action) => {
+    vi.useFakeTimers()
+    render(<ClaimStory data={data} story={story} />)
+    click('Play')
+    click(action)
+    expect(button('Play')).toBeTruthy()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('cleans up playback on story replacement and unmount', () => {
+    vi.useFakeTimers()
+    const { rerender, unmount } = render(<ClaimStory data={data} story={story} />)
+    click('Play')
+    rerender(<ClaimStory data={data} story={{ ...story }} />)
+    expect(button('Play')).toBeTruthy()
+    expect(vi.getTimerCount()).toBe(0)
+    click('Play')
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('requests a new index and follows the controlled prop', () => {
+    vi.useFakeTimers()
+    const onEventChange = vi.fn()
+    const { rerender } = render(<ClaimStory data={data} story={story} eventIndex={1} onEventChange={onEventChange} />)
+    click('Previous')
+    expect(onEventChange).toHaveBeenLastCalledWith(0)
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
+    rerender(<ClaimStory data={data} story={story} eventIndex={0} onEventChange={onEventChange} />)
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+    click('Play')
+    tick(1500)
+    expect(onEventChange).toHaveBeenLastCalledWith(1)
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+  })
+
+  it('renders only a message for an empty story', () => {
+    const { container } = render(<ClaimStory data={data} story={{ events: [], steps: [], stages: [] }} />)
+    expect(container.textContent).toBe('No Events in this story.')
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByLabelText('Tower cutoff')).toBeNull()
+  })
+})
