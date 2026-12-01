@@ -155,6 +155,21 @@ describe('ClaimStory', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('returns to the first Event and stops play when the uncontrolled story changes', () => {
+    vi.useFakeTimers()
+    const onEventChange = vi.fn()
+    const { rerender } = render(<ClaimStory data={data} story={story} onEventChange={onEventChange} />)
+    click('Next')
+    click('Play')
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
+    onEventChange.mockClear()
+
+    rerender(<ClaimStory data={data} story={{ ...story }} onEventChange={onEventChange} />)
+    expect(screen.getByText('Event 1 of 3: River')).toBeTruthy()
+    expect(button('Play')).toBeTruthy()
+    expect(onEventChange).not.toHaveBeenCalled()
+  })
+
   it('requests a new index and follows the controlled prop', () => {
     vi.useFakeTimers()
     const onEventChange = vi.fn()

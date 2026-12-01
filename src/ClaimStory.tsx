@@ -50,6 +50,11 @@ export default function ClaimStory({
   className,
 }: ClaimStoryProps) {
   const [ownIndex, setOwnIndex] = useState(0)
+  const [previousStory, setPreviousStory] = useState(story)
+  if (story !== previousStory) {
+    setPreviousStory(story)
+    setOwnIndex(0)
+  }
   const [playingStory, setPlayingStory] = useState<RecoveryStory | null>(null)
   const { events, stages } = story
   const lastIndex = events.length - 1
