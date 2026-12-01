@@ -18,6 +18,8 @@
   --rt-gauge-fill: var(--rt-ink);
   --rt-dot-fill: var(--rt-ink);
   --rt-dot-ring: var(--rt-ink-soft);
+  --rt-aad-fill: var(--rt-ink);
+  --rt-aad-ring: var(--rt-ink-soft);
   --rt-quote-outline: var(--rt-ink);
 }
 
@@ -221,6 +223,18 @@ button.rt-shape:hover { filter: brightness(0.96); }
   display: block;
   height: 100%;
   background-color: var(--rt-gauge-fill);
+}
+.rt-aad-bucket {
+  display: flex;
+  align-items: end;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border: 1px solid var(--rt-aad-ring);
+}
+.rt-aad-fill {
+  width: 100%;
+  background-color: var(--rt-aad-fill);
 }
 .rt-reinstatement-dots { display: flex; gap: 3px; margin-right: 4px; }
 .rt-dot {

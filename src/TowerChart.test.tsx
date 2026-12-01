@@ -180,6 +180,40 @@ it('empties a dot when a reduction releases a reinstatement', () => {
   expect(reducedDots.querySelectorAll('.rt-dot-filled')).toHaveLength(1)
 })
 
+it('lowers the bucket fill when a reduction releases AAD at the selected Step', () => {
+  const first: StoryStep = {
+    step: 1, lossId: 'initial', claimId: 'claim', eventId: 'event', riskId: 'A', date: '2026-01-01',
+    inuringStage: 1, contractRef: report.contractRef, layerRef: report.layerRef,
+    basis: 'CLM', occurrenceKey: 'CLM:claim', input: { before: 0, after: 250 },
+    belowAttachment: 100, absorbedByAad: 150, paid: 0, blockedByLimit: 0,
+    aboveLimit: 0, notCovered: 0, outsideCession: 0, blockedBy: null,
+    ceded: 0, retained: 0, reinstatementPremium: 0,
+    before: { limitLeft: null, aadLeft: 150, reinstatementsUsed: 0 },
+    after: { limitLeft: null, aadLeft: 0, reinstatementsUsed: 0 },
+  }
+  const reduction: StoryStep = {
+    ...first, step: 2, lossId: 'reduction', date: '2026-01-02',
+    input: { before: 250, after: 100 }, belowAttachment: 0, absorbedByAad: -150,
+    before: first.after, after: { ...first.after, aadLeft: 150 },
+  }
+  const story: RecoveryStory = {
+    stages: [], events: [], steps: [first, reduction],
+    layers: [{ contractRef: first.contractRef, layerRef: first.layerRef, aggregateLimit: null, aad: 250 }],
+  }
+  const chart = (untilStep: number) =>
+    <TowerChart tower={tower} recovery={layerViews(story, { riskId: 'A', untilStep })} />
+
+  const { rerender } = render(chart(1))
+  const full = screen.getByRole('meter', { name: 'AAD used up' })
+  expect(full.getAttribute('aria-valuenow')).toBe('250')
+  expect((full.firstElementChild as HTMLElement).style.height).toBe('100%')
+  expect(screen.getByTitle(/^Working XL/).title).toContain('AAD used up.')
+
+  rerender(chart(2))
+  const reduced = screen.getByRole('meter', { name: '100 of 250 AAD absorbed' })
+  expect((reduced.firstElementChild as HTMLElement).style.height).toBe('40%')
+})
+
 it('fills every dot when the reported usage exceeds the reinstatement count', () => {
   render(<TowerChart tower={tower} recovery={[{
     ...report, reinstatements: 2, after: { ...report.after, reinstatementsUsed: 3 },
@@ -254,8 +288,40 @@ it('draws the input of an unlimited proportional Layer across its share', () => 
   expect(screen.getByTitle(/^Quota share/).title).toContain('No aggregate limit, 0 reinstatements used.')
   expect(screen.getByText('Gross loss 120')).toBeTruthy()
 
-  rerender(<TowerChart tower={unlimitedTower} recovery={[{ ...report, aggregateLimit: 1000, reinstatements: 3 }]} />)
+  rerender(<TowerChart tower={unlimitedTower} recovery={[{ ...report, aggregateLimit: 1000, aad: 250, reinstatements: 3 }]} />)
   expect(screen.queryByRole('meter')).toBeNull()
   expect(screen.queryByRole('img', { name: '1 of 3 reinstatements used' })).toBeNull()
   expect(screen.getByTitle(/^Quota share/).classList.contains('rt-exhausted')).toBe(false)
+})
+
+it.each([['alone', false], ['with the gauge and dots', true]])('keeps the AAD bucket in a narrow shared row %s', (_, withCover) => {
+  render(<div style={{ width: 200 }}><TowerChart tower={tower} loss={305} recovery={[{
+    ...report, aad: 250, aggregateLimit: withCover ? 1000 : null,
+    reinstatements: withCover ? 3 : 0,
+    after: { ...report.after, aadLeft: 150 },
+  }]} /></div>)
+
+  const bucket = screen.getByRole('meter', { name: '100 of 250 AAD absorbed' })
+  expect(bucket.getAttribute('aria-valuemin')).toBe('0')
+  expect(bucket.getAttribute('aria-valuemax')).toBe('250')
+  expect(bucket.getAttribute('aria-valuenow')).toBe('100')
+  expect((bucket.firstElementChild as HTMLElement).style.height).toBe('40%')
+  expect(bucket.previousElementSibling).toBe(withCover
+    ? screen.getByRole('img', { name: '1 of 3 reinstatements used' })
+    : screen.getByLabelText('Inuring stage 3'))
+  expect(bucket.closest('.rt-caption-row')?.contains(screen.getByText('↑ 50 above'))).toBe(true)
+  expect(screen.getByTitle(/^Working XL/).title).toContain('100 of 250 AAD absorbed.')
+})
+
+it('preserves markup with zero AAD, and omits the bucket with unmatched or absent recovery', () => {
+  const { container, rerender } = render(<TowerChart tower={tower} recovery={[report]} />)
+  const withoutAad = container.innerHTML
+  rerender(<TowerChart tower={tower} recovery={[{ ...report, aad: 0 }]} />)
+  expect(container.innerHTML).toBe(withoutAad)
+
+  rerender(<TowerChart tower={tower} />)
+  expect(screen.queryByRole('meter')).toBeNull()
+  const withoutRecovery = container.innerHTML
+  rerender(<TowerChart tower={tower} recovery={[{ ...report, contractRef: 'Unmatched', aad: 250 }]} />)
+  expect(container.innerHTML).toBe(withoutRecovery)
 })
