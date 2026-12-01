@@ -37,6 +37,7 @@ Draws every tower in a response, one section per risk, with a key underneath.
 | `onSelect` | `(key, risk) => void` | | Called when a layer is clicked; `key` is `null` when the selection is cleared. |
 | `loss` | `number \| null` | `null` | Draws a loss of this amount up every tower. |
 | `story` | `RecoveryStory` | | Draws each Risk's view of the Claim story. |
+| `untilStep` | `number` | all Steps | Draws the story through this Step, inclusive. |
 | `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
 | `height` | `number` | `420` | Plot height of each tower, in pixels. |
 | `legend` | `boolean` | `true` | Show the key. |
@@ -81,6 +82,23 @@ Layer tooltips list amounts by reinsurer when the recovery view includes a Line 
 | `stages` | `StoryStage[]` | required | The stage labels, from `story.stages`. |
 | `currency` | `string` | | Appends the currency to each amount. |
 | `height` | `number` | fits the bars | Plot height in pixels. |
+
+### `<ClaimStory />`
+
+Steps through a year of Events from a `POST /recoveries` response with `trace: true`. Choose an Event directly, use Previous and Next, or play through the year. The towers show the year through the selected Event's last Step, and the waterfall shows the selected Event. Play stops at the last Event. Press Play there to restart at the first Event.
+
+| Prop | Type | Default | |
+| --- | --- | --- | --- |
+| `data` | `TowersResponse` | required | The towers response. |
+| `story` | `RecoveryStory` | required | The Claim story with the Events to display. |
+| `riskId` | `string` | all risks | Draw only this risk in the towers. |
+| `currency` | `string` | | Appends the currency to the waterfall amounts. |
+| `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
+| `height` | `number` | `420` | Plot height of each tower, in pixels. |
+| `eventIndex` | `number` | own state, starting at `0` | Controls the zero-based index into `story.events`. |
+| `onEventChange` | `(index: number) => void` | | Called when navigation or playback requests a different Event. |
+| `playInterval` | `number` | `1500` | Milliseconds between Events while playing. |
+| `className` | `string` | | Added to the outer element. |
 
 ### Helpers
 
