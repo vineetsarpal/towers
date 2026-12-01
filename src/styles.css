@@ -16,6 +16,8 @@
   --rt-input-line: var(--rt-ink);
   --rt-gauge-track: #d5d9df;
   --rt-gauge-fill: var(--rt-ink);
+  --rt-dot-fill: var(--rt-ink);
+  --rt-dot-ring: var(--rt-ink-soft);
   --rt-quote-outline: var(--rt-ink);
 }
 
@@ -148,7 +150,7 @@ button.rt-shape:hover { filter: brightness(0.96); }
   line-height: 14px;
   pointer-events: none;
 }
-.rt-caption-gauged {
+.rt-caption-status-row {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
@@ -219,6 +221,18 @@ button.rt-shape:hover { filter: brightness(0.96); }
   display: block;
   height: 100%;
   background-color: var(--rt-gauge-fill);
+}
+.rt-reinstatement-dots { display: flex; gap: 3px; margin-right: 4px; }
+.rt-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border: 1px solid var(--rt-dot-ring);
+  border-radius: 50%;
+}
+.rt-dot-filled {
+  border-color: var(--rt-dot-fill);
+  background-color: var(--rt-dot-fill);
 }
 .rt-recovery-exhausted { margin-right: 4px; }
 .rt-recovery-above {

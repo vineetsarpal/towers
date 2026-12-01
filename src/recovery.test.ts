@@ -59,25 +59,26 @@ const story: RecoveryStory = {
 }
 
 describe('layerViews', () => {
-  it('copies the aggregate limit by Contract and Layer reference', () => {
+  it('copies the aggregate limit and reinstatement count by Contract and Layer reference', () => {
     const updated = {
       ...story,
       layers: [
-        { contractRef: 'River XL', layerRef: 'L1', aggregateLimit: 200 },
-        { contractRef: 'Overflow XL', layerRef: 'L1', aggregateLimit: 500 },
-        { contractRef: 'River XL', layerRef: 'L2', aggregateLimit: null },
+        { contractRef: 'River XL', layerRef: 'L1', aggregateLimit: 200, reinstatements: 2 },
+        { contractRef: 'Overflow XL', layerRef: 'L1', aggregateLimit: 500, reinstatements: 3 },
+        { contractRef: 'River XL', layerRef: 'L2', aggregateLimit: null, reinstatements: 0 },
       ],
       steps: [...story.steps, { ...first, step: 3, layerRef: 'L2' }],
     }
 
     expect(layerViews(updated, { riskId: 'A' })).toMatchObject([
-      { aggregateLimit: 200, after: afterSecond },
-      { aggregateLimit: null },
+      { aggregateLimit: 200, reinstatements: 2, after: afterSecond },
+      { aggregateLimit: null, reinstatements: 0 },
     ])
     expect(layerViews(updated, { riskId: 'A', untilStep: 1 })).toMatchObject([
-      { aggregateLimit: 200, after: afterFirst },
+      { aggregateLimit: 200, reinstatements: 2, after: afterFirst },
     ])
     expect(layerViews(story, { riskId: 'A' })[0]).not.toHaveProperty('aggregateLimit')
+    expect(layerViews(story, { riskId: 'A' })[0]).not.toHaveProperty('reinstatements')
   })
 
   it('shows whole-event amounts with each Risk’s own payment', () => {

@@ -53,7 +53,7 @@ One tower, with no surrounding layout, for when you build the page yourself.
 | `selectedKey` | `string \| null` | `null` | The highlighted layer. |
 | `onSelect` | `(key) => void` | | Makes layers clickable. Called with `null` when the selection is cleared. |
 | `loss` | `number \| null` | `null` | Draws a loss of this amount. With `recovery`, the flag reads “Gross loss”. |
-| `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on matching Layers. XOL Layers with a positive annual limit get a gauge and show **Exhausted** when the limit is used up. |
+| `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on matching Layers. XOL Layers with a positive annual limit get a gauge and show **Exhausted** when the limit is used up. XOL Layers show one dot per reinstatement. |
 | `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
 | `height` | `number` | `420` | Plot height in pixels. |
 
@@ -61,13 +61,15 @@ To show a recovery overlay, the tower block and the Claim story must both carry 
 
 Matched XOL Layers with a positive `aggregateLimit` show the remaining annual limit next to the inuring stage badge. When the limit is exhausted, the caption says **Exhausted**, the fill is muted, and the tooltip and gauge's accessible label report the exhausted state.
 
+Matched XOL Layers with a positive `reinstatements` count show filled dots for reinstatements in use and hollow dots for unused ones. The dots follow the gauge, or the badge when there is no gauge. The tooltip and the dots' accessible label report how many reinstatements are used out of the total.
+
 ### `<RecoveryWaterfall />`
 
 Shows an Event's gross loss, the amount ceded at each inuring stage and the net amount retained. Use the same stylesheet as the towers.
 
 In the reinsurer Viewpoint, the waterfall shows Our share at each inuring stage. Tower tooltips include Our share when the recovery view supplies it.
 
-Starting in 0.4.3, Layer tooltips list amounts by reinsurer when the recovery view includes a Line split.
+Layer tooltips list amounts by reinsurer when the recovery view includes a Line split.
 
 **Breaking type change in 0.4.2.** `StoryEvent.netRetained`, `StoryEvent.stages[].ceded`, and `StoryStep.ceded` and `retained` are now typed as `number | null`. They are null in the reinsurer Viewpoint. Check for null before using them in arithmetic. The reinsurer Viewpoint supplies `ourShare` on stages and Steps.
 
@@ -84,7 +86,7 @@ Use the Engine’s `POST /recoveries` for Recovery Estimates for illustration an
 
 `RecoveryStory.snapshots`, when present, lists one `StorySnapshot` per Event in `story.events` order. Each snapshot contains a `StorySnapshotLayer` for every Layer in the Claim story.
 
-`RecoveryStory.layers`, when present, lists each Layer's annual aggregate limit, or `null` for Layers without one. `layerViews` copies it to the matching `LayerView` and uses `untilStep` to select the position shown by the gauge.
+`RecoveryStory.layers`, when present, lists each Layer's annual aggregate limit and reinstatement count when supplied. `layerViews` copies both fields to the matching `LayerView` and uses `untilStep` to select the position shown by the gauge and dots.
 
 `formatAmount`, `formatPercent`, `layerTerms`, `layerKey` and `assignFills` are exported for building schedules and side panels that match the chart.
 
@@ -120,6 +122,8 @@ Set any of these on `:root` or on an element around the chart:
   --rt-input-line: var(--rt-ink);
   --rt-gauge-track: #d5d9df;
   --rt-gauge-fill: var(--rt-ink);
+  --rt-dot-fill: var(--rt-ink);
+  --rt-dot-ring: var(--rt-ink-soft);
 }
 ```
 
@@ -128,6 +132,8 @@ Layer colours come from the response: a block's `colorOverride` wins, otherwise 
 `--rt-paid` shades the paid fill and the waterfall's stage bars. `--rt-unpaid-hatch` colours the hatching for amounts absorbed by the annual aggregate deductible or blocked by a limit. `--rt-input-line` colours the line for the amount the Layer saw.
 
 `--rt-gauge-track` and `--rt-gauge-fill` colour the annual limit gauge. Exhausted Layers use `--rt-surface` to soften the Layer fill.
+
+`--rt-dot-fill` colours filled reinstatement dots. `--rt-dot-ring` colours the outline of hollow dots.
 
 ## Documentation
 
