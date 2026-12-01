@@ -118,9 +118,13 @@ export interface StoryStep {
   notCovered: number
   outsideCession: number
   blockedBy: 'annual' | 'event' | null
-  ceded: number
-  retained: number
+  ceded: number | null
+  retained: number | null
+  /** Our share of paid in the reinsurer Viewpoint. */
+  ourShare?: number
   reinstatementPremium: number
+  /** Our share of this Step's reinstatement premium. Present only in the reinsurer Viewpoint. */
+  reinstatementPremiumOurShare?: number
   before: StoryPosition
   after: StoryPosition
 }
@@ -129,8 +133,9 @@ export interface StoryEvent {
   /** The Event ID, or the Loss ID for a Loss without an Event. */
   key: string
   gross: number
-  stages: { inuringStage: number; ceded: number }[]
-  netRetained: number
+  stages: { inuringStage: number; ceded: number | null; ourShare?: number }[]
+  /** Null in the reinsurer Viewpoint. */
+  netRetained: number | null
 }
 
 export interface StorySnapshotLayer {
@@ -138,8 +143,12 @@ export interface StorySnapshotLayer {
   layerRef: string
   /** Paid across all Risks through the snapshot's last Step. */
   paid: number
+  /** Our share of cumulative paid. Present only in the reinsurer Viewpoint. */
+  ourShare?: number
   /** Reinstatement premium across all Risks through the snapshot's last Step, including refunds. */
   reinstatementPremium: number
+  /** Our share of cumulative reinstatement premium. Present only in the reinsurer Viewpoint. */
+  reinstatementPremiumOurShare?: number
   /** The Layer's latest included position or its opening position. */
   position: StoryPosition
 }
@@ -165,7 +174,7 @@ export interface RecoveryStory {
   events: StoryEvent[]
   /** When present, one snapshot per Event in the same order as events. */
   snapshots?: StorySnapshot[]
-  /** Every Layer, in the order of the response's layers array. */
+  /** Story Layers in response order. In the reinsurer Viewpoint, only Layers with Our share. */
   layers?: StoryLayer[]
 }
 
@@ -178,6 +187,8 @@ export interface LayerView {
   input: number
   absorbedByAad: number
   paid: number
+  /** Our share across the same Steps as paid, when supplied. */
+  ourShare?: number
   blockedByLimit: number
   aboveLimit: number
   paidForRisk: number

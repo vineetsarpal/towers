@@ -89,6 +89,21 @@ describe('layerViews', () => {
     expect(layerViews(story, { riskId: 'A' })).toEqual([{ ...occurrence, paidForRisk: 10 }])
     expect(layerViews(story, { riskId: 'B' })).toEqual([{ ...occurrence, paidForRisk: 30 }])
   })
+
+  it('sums Our share for the same occurrence and cutoff as paid', () => {
+    const updated = {
+      ...story,
+      steps: [
+        { ...first, ceded: null, retained: null, ourShare: 2.5 },
+        { ...second, ceded: null, retained: null, ourShare: 7.5 },
+        { ...second, step: 3, occurrenceKey: 'EVT:creek', ceded: null, retained: null, ourShare: 0 },
+      ],
+    }
+
+    expect(layerViews(updated, { riskId: 'A' })).toMatchObject([{ paid: 40, ourShare: 10 }])
+    expect(layerViews(updated, { riskId: 'A', untilStep: 1 })).toMatchObject([{ paid: 10, ourShare: 2.5 }])
+    expect(layerViews(updated, { riskId: 'B' })).toMatchObject([{ paid: 30, ourShare: 0 }])
+  })
 })
 
 it('includes the cutoff step and omits Layers the Risk has not reached', () => {

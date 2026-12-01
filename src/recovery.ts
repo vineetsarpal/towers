@@ -35,6 +35,7 @@ export function layerViews(
     view.input = step.input.after
     view.absorbedByAad += step.absorbedByAad
     view.paid += step.paid
+    if (step.ourShare !== undefined) view.ourShare = (view.ourShare ?? 0) + step.ourShare
     view.blockedByLimit += step.blockedByLimit
     view.aboveLimit += step.aboveLimit
     if (step.riskId === riskId) view.paidForRisk += step.paid

@@ -11,23 +11,27 @@ export type RecoveryWaterfallProps = {
 
 export default function RecoveryWaterfall({ event, stages, currency, height }: RecoveryWaterfallProps) {
   const labels = new Map(stages.map(({ inuringStage, label }) => [inuringStage, label]))
-  let balance = event.gross
-  const bars = [
+  const { netRetained } = event
+  const isReinsurer = netRetained === null
+  let balance = isReinsurer ? 0 : event.gross
+  const stageBars = event.stages.map(({ inuringStage, ceded, ourShare }) => {
+    const amount = isReinsurer ? (ourShare ?? 0) : -(ceded ?? 0)
+    const from = balance
+    balance += amount
+    return { key: inuringStage, label: labels.get(inuringStage) ?? `Stage ${inuringStage}`, from, to: balance, amount }
+  })
+  const bars = isReinsurer ? stageBars : [
     { key: 'gross', label: 'Gross', from: 0, to: event.gross, amount: event.gross },
-    ...event.stages.map(({ inuringStage, ceded }) => {
-      const from = balance
-      balance -= ceded
-      return { key: inuringStage, label: labels.get(inuringStage) ?? `Stage ${inuringStage}`, from, to: balance, amount: -ceded }
-    }),
-    { key: 'retained', label: 'Net retained', from: 0, to: event.netRetained, amount: event.netRetained },
+    ...stageBars,
+    { key: 'retained', label: 'Net retained', from: 0, to: netRetained, amount: netRetained },
   ]
   const endpoints = bars.flatMap(({ from, to }) => [from, to])
-  const min = Math.min(...endpoints)
-  const span = Math.max(...endpoints) - min
+  const min = Math.min(0, ...endpoints)
+  const span = Math.max(0, ...endpoints) - min
   const percent = (amount: number) => span === 0 ? 0 : amount / span * 100
 
   return (
-    <ol className="rt-waterfall" style={{ height }} role="list" aria-label="Recovery waterfall">
+    <ol className="rt-waterfall" style={{ height }} role="list" aria-label={isReinsurer ? 'Our share by stage' : 'Recovery waterfall'}>
       {bars.map(({ key, label, from, to, amount }) => (
         <li key={key} className={typeof key === 'number' ? 'rt-waterfall-stage' : 'rt-waterfall-total'}>
           <span>{label}</span>
