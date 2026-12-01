@@ -173,8 +173,9 @@ export interface StoryLayer {
   layerRef: string
   /** The annual aggregate limit, or null for a Layer without one. */
   aggregateLimit: number | null
-  /** The number of reinstatements in the Layer's terms. */
+  /** The annual aggregate deductible, or 0 for a Layer without one. */
   aad?: number
+  /** The number of reinstatements in the Layer's terms. */
   reinstatements?: number
 }
 

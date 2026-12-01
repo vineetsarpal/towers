@@ -294,7 +294,7 @@ it('draws the input of an unlimited proportional Layer across its share', () => 
   expect(screen.getByTitle(/^Quota share/).classList.contains('rt-exhausted')).toBe(false)
 })
 
-it.each([false, true])('keeps the AAD bucket in a narrow shared row with gauge and dots %s', (withCover) => {
+it.each([['alone', false], ['with the gauge and dots', true]])('keeps the AAD bucket in a narrow shared row %s', (_, withCover) => {
   render(<div style={{ width: 200 }}><TowerChart tower={tower} loss={305} recovery={[{
     ...report, aad: 250, aggregateLimit: withCover ? 1000 : null,
     reinstatements: withCover ? 3 : 0,

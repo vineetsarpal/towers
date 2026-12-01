@@ -82,10 +82,10 @@ function coverState(view: LayerView | undefined, isXol: boolean): CoverState | n
   const { aad } = view
   if (aad !== undefined && aad > 0) {
     const left = Math.max(0, Math.min(aad, view.after.aadLeft))
-    const used = aad - left
+    const absorbed = aad - left
     const full = left <= EXHAUSTED_EPSILON
-    const label = full ? 'AAD used up' : `${formatAmount(used)} of ${formatAmount(aad)} AAD absorbed`
-    bucket = { aad, used, left, full, label }
+    const label = full ? 'AAD used up' : `${formatAmount(absorbed)} of ${formatAmount(aad)} AAD absorbed`
+    bucket = { aad, used: absorbed, left, full, label }
   }
   return limit || dots || bucket ? { limit, dots, aad: bucket } : null
 }
