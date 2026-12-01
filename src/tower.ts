@@ -6,7 +6,10 @@ import type { LayerTerms, LayerView, Tower, VerticalBlock } from './types.js'
 const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)))
 
 /** 2500000 → "2.5M". Amounts under a thousand stay exact. */
-export function formatAmount(n: number): string {
+export function formatAmount(n: number, style: 'grouped'): string
+export function formatAmount(n: number): string
+export function formatAmount(n: number, style?: 'grouped'): string {
+  if (style === 'grouped') return n.toLocaleString('en-US', { maximumFractionDigits: 2 })
   const abs = Math.abs(n)
   if (abs >= 1e9) return `${trim(n / 1e9, 2)}B`
   if (abs >= 1e6) return `${trim(n / 1e6, 2)}M`
