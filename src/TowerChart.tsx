@@ -56,12 +56,16 @@ function limitState(view: LayerView | undefined, isXol: boolean): LimitState | n
   }
 }
 
-function recoveryLabel(view: LayerView, limit: LimitState | null): string {
+function recoveryLabel(view: LayerView, limit: LimitState | null) {
   const { limitLeft, reinstatementsUsed } = view.after
   const annualLimit = limit?.label ?? (limitLeft === null ? 'No aggregate limit' : `${formatAmount(limitLeft)} limit left`)
   const riskPayment = view.paidForRisk === view.paid ? '' : ` ${formatAmount(view.paidForRisk)} paid for this risk.`
   const ourShare = view.ourShare === undefined ? '' : ` ${formatAmount(view.ourShare)} Our share.`
-  return `${limit?.prefix ?? ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${annualLimit}, ${reinstatementsUsed} reinstatements used.${riskPayment}${ourShare}`
+  const summary = `${limit?.prefix ?? ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${annualLimit}, ${reinstatementsUsed} reinstatements used.${riskPayment}${ourShare}`
+  const lineSummary = view.byLine?.length
+    ? `Lines: ${view.byLine.map(({ reinsurer, amount }) => `${reinsurer} ${formatAmount(amount)}`).join(', ')}.`
+    : undefined
+  return { summary, lineSummary }
 }
 
 function LimitGauge({ limit }: { limit: LimitState }) {
@@ -233,11 +237,11 @@ export default function TowerChart({
           const state = selectedKey === null ? '' : selectedKey === key ? ' is-selected' : ' is-dimmed'
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
           const limit = limitState(view, block.layerType === 'XOL')
-          const summary = view ? recoveryLabel(view, limit) : undefined
+          const { summary, lineSummary } = view ? recoveryLabel(view, limit) : {}
           const layer = {
             className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}${limit?.exhausted ? ' rt-exhausted' : ''}`,
             style: layerCedant ? style : { ...style, backgroundColor: ownFills.get(block.colorKey) },
-            title: [block.layerName, ...labels, ...(summary ? [summary] : [])].filter((v, i, all) => all.indexOf(v) === i).join('\n'),
+            title: [block.layerName, ...labels, summary, lineSummary].filter((v, i, all) => v !== undefined && all.indexOf(v) === i).join('\n'),
           }
           const overlay = view && summary && <RecoveryOverlay shape={shape} view={view} y={y} label={summary} />
           if (!onSelect) {

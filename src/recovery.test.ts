@@ -104,6 +104,29 @@ describe('layerViews', () => {
     expect(layerViews(updated, { riskId: 'A', untilStep: 1 })).toMatchObject([{ paid: 10, ourShare: 2.5 }])
     expect(layerViews(updated, { riskId: 'B' })).toMatchObject([{ paid: 30, ourShare: 0 }])
   })
+
+  it('sums Lines by reinsurer over the occurrence through the cutoff', () => {
+    const firstLines = [{ reinsurer: 'Maple Re', amount: 4 }, { reinsurer: 'Pine Re', amount: 6 }]
+    const updated = {
+      ...story,
+      steps: [
+        { ...first, byLine: firstLines },
+        { ...second, byLine: [
+          { reinsurer: 'Maple Re', amount: 12 },
+          { reinsurer: 'Pine Re', amount: 5 },
+          { reinsurer: 'Pine Re', amount: 13 },
+        ] },
+        { ...first, step: 3, riskId: 'B', occurrenceKey: 'EVT:creek', byLine: [] },
+      ],
+    }
+
+    expect(layerViews(updated, { riskId: 'A' })).toMatchObject([{ paid: 40, byLine: [
+      { reinsurer: 'Maple Re', amount: 16 }, { reinsurer: 'Pine Re', amount: 24 },
+    ] }])
+    expect(layerViews(updated, { riskId: 'A', untilStep: 1 })).toMatchObject([{ paid: 10, byLine: firstLines }])
+    expect(layerViews(updated, { riskId: 'B' })).toMatchObject([{ paid: 10, byLine: [] }])
+    expect(layerViews(story, { riskId: 'A' })[0]).not.toHaveProperty('byLine')
+  })
 })
 
 it('includes the cutoff step and omits Layers the Risk has not reached', () => {
