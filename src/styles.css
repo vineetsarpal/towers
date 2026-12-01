@@ -376,3 +376,9 @@ button.rt-shape:hover { filter: brightness(0.96); }
   margin: 0 0 0 4px;
   color: var(--rt-ink-soft);
 }
+
+.rt-claim-story-heading {
+  margin: 0 0 8px;
+  color: var(--rt-ink);
+  font-weight: 500;
+}

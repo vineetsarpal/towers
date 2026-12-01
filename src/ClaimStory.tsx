@@ -113,7 +113,10 @@ export default function ClaimStory({
         <p className="rt-claim-story-status" aria-live="polite">Event {index + 1} of {events.length}: {event.key}</p>
       </div>
       <Towers data={data} story={story} untilStep={cutoffs[index]} riskId={riskId} scale={scale} height={height} legend />
-      <RecoveryWaterfall event={event} stages={stages} currency={currency} />
+      <div>
+        <p className="rt-claim-story-heading">{event.key}: recovery waterfall</p>
+        <RecoveryWaterfall event={event} stages={stages} currency={currency} />
+      </div>
     </div>
   )
 }
