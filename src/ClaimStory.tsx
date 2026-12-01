@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import RecoveryWaterfall from './RecoveryWaterfall.js'
 import Towers from './Towers.js'
 import type { ScaleMode } from './TowerChart.js'
@@ -59,6 +59,11 @@ export default function ClaimStory({
   const cutoffs = useMemo(() => eventCutoffs(story), [story])
   const controlled = eventIndex !== undefined
 
+  const eventChange = useRef(onEventChange)
+  useEffect(() => {
+    eventChange.current = onEventChange
+  }, [onEventChange])
+
   useEffect(() => {
     if (!playing) {
       setPlayingStory(null)
@@ -68,11 +73,11 @@ export default function ClaimStory({
     const timer = setInterval(() => {
       const next = index + 1
       if (!controlled) setOwnIndex(next)
-      onEventChange?.(next)
+      eventChange.current?.(next)
     }, playInterval)
 
     return () => clearInterval(timer)
-  }, [story, playing, index, controlled, onEventChange, playInterval])
+  }, [story, playing, index, controlled, playInterval])
 
   function move(next: number) {
     if (next === index) return

@@ -115,6 +115,25 @@ describe('ClaimStory', () => {
     expect(button('Pause')).toBeTruthy()
   })
 
+  it('keeps the playback schedule and uses the latest handler when the parent rerenders', () => {
+    vi.useFakeTimers()
+    const onEventChange = vi.fn()
+    function Parent({ revision }: { revision: number }) {
+      return <ClaimStory data={data} story={story} playInterval={100}
+        onEventChange={(index) => onEventChange(revision, index)} />
+    }
+
+    const { rerender } = render(<Parent revision={1} />)
+    click('Play')
+    tick(50)
+    rerender(<Parent revision={2} />)
+    tick(49)
+    expect(onEventChange).not.toHaveBeenCalled()
+    tick(1)
+    expect(screen.getByText('Event 2 of 3: Wind')).toBeTruthy()
+    expect(onEventChange).toHaveBeenCalledExactlyOnceWith(2, 1)
+  })
+
   it.each(['Next', /Wind/, 'Pause'])('pauses play on manual action %s', (action) => {
     vi.useFakeTimers()
     render(<ClaimStory data={data} story={story} />)
