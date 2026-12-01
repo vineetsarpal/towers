@@ -53,6 +53,52 @@ it('stacks XOL parts at their amounts and matches a Layer within its Contract', 
   expect(screen.getByText('↑ 50 above').style.bottom).toBe('75%')
   expect(screen.getByLabelText('Inuring stage 3').textContent).toBe('3')
   expect(screen.getByText('Gross loss 375')).toBeTruthy()
+  expect(screen.queryByRole('meter')).toBeNull()
+})
+
+it('shows the remaining annual limit next to the inuring-stage badge', () => {
+  render(<TowerChart tower={tower} recovery={[{
+    ...report, aggregateLimit: 1000, after: { ...report.after, limitLeft: 300 },
+  }]} />)
+
+  const label = '300 of 1K annual limit left'
+  const gauge = screen.getByRole('meter', { name: label })
+  expect(gauge.querySelector<HTMLElement>('.rt-gauge-fill')?.style.width).toBe('30%')
+  expect(gauge.parentElement).toBe(screen.getByLabelText('Inuring stage 3').parentElement)
+  expect(screen.getByTitle(/^Working XL/).title).toContain(`100 paid of 350 seen. ${label}, 1 reinstatements used.`)
+  expect(screen.getAllByRole('meter')).toHaveLength(1)
+  expect(screen.queryByText('Exhausted')).toBeNull()
+})
+
+it('marks an exhausted Layer visually and in the accessible limit text', () => {
+  render(<TowerChart tower={tower} recovery={[{
+    ...report, aggregateLimit: 1000, after: { ...report.after, limitLeft: 1e-9 },
+  }]} />)
+
+  const gauge = screen.getByRole('meter', { name: 'Exhausted. 0 of 1K annual limit left' })
+  const working = screen.getByTitle(/^Working XL/)
+  expect(gauge.parentElement?.contains(screen.getByText('Exhausted'))).toBe(true)
+  expect(working.classList.contains('rt-exhausted')).toBe(true)
+  expect(working.title).toContain('\nExhausted. 100 paid of 350 seen. 0 of 1K annual limit left')
+})
+
+it('gives the caption and the above-limit marker separate space when the gross loss is close', () => {
+  render(<TowerChart tower={tower} loss={305} recovery={[{ ...report, aggregateLimit: 1000 }]} />)
+
+  const caption = screen.getByRole('meter').parentElement
+  const marker = screen.getByText('↑ 50 above')
+  expect(caption?.nextElementSibling).toBe(marker)
+  expect(caption?.parentElement?.classList.contains('rt-caption-row')).toBe(true)
+})
+
+it('omits the gauge without an aggregate limit or without recovery', () => {
+  const { rerender } = render(<TowerChart tower={tower} recovery={[{
+    ...report, aggregateLimit: null, after: { ...report.after, limitLeft: null },
+  }]} />)
+  expect(screen.queryByRole('meter')).toBeNull()
+
+  rerender(<TowerChart tower={tower} />)
+  expect(screen.queryByRole('meter')).toBeNull()
 })
 
 it('draws the input of an unlimited proportional Layer across its share', () => {
@@ -68,7 +114,7 @@ it('draws the input of an unlimited proportional Layer across its share', () => 
     }],
   }
 
-  render(<TowerChart tower={unlimitedTower} loss={120} recovery={[{
+  const { rerender } = render(<TowerChart tower={unlimitedTower} loss={120} recovery={[{
     ...report, input: 120, paid: 48, paidForRisk: 48, absorbedByAad: 0, blockedByLimit: 0, aboveLimit: 0,
     after: { limitLeft: null, aadLeft: 0, reinstatementsUsed: 0 },
   }]} />)
@@ -78,4 +124,8 @@ it('draws the input of an unlimited proportional Layer across its share', () => 
   expect(Number.parseFloat(overlay.style.height)).toBeGreaterThan(0)
   expect(screen.getByTitle(/^Quota share/).style.width).toBe('40%')
   expect(screen.getByText('Gross loss 120')).toBeTruthy()
+
+  rerender(<TowerChart tower={unlimitedTower} recovery={[{ ...report, aggregateLimit: 1000 }]} />)
+  expect(screen.queryByRole('meter')).toBeNull()
+  expect(screen.getByTitle(/^Quota share/).classList.contains('rt-exhausted')).toBe(false)
 })

@@ -59,6 +59,8 @@ One tower, with no surrounding layout, for when you build the page yourself.
 
 To show a recovery overlay, the tower block and the Claim story must both carry the same Contract and Layer references.
 
+Matched XOL Layers with a positive `aggregateLimit` show the remaining annual limit next to the inuring stage badge. When the limit is exhausted, the caption says **Exhausted**, the fill is muted, and the tooltip and gauge's accessible label report the exhausted state.
+
 ### `<RecoveryWaterfall />`
 
 Shows an Event's gross loss, the amount ceded at each inuring stage and the net amount retained. Use the same stylesheet as the towers.
@@ -75,6 +77,8 @@ Shows an Event's gross loss, the amount ceded at each inuring stage and the net 
 Use the Engine’s `POST /recoveries` for Recovery Estimates for illustration and what-if analysis, never for booking.
 
 `RecoveryStory.snapshots`, when present, lists one `StorySnapshot` per Event in `story.events` order. Each snapshot contains a `StorySnapshotLayer` for every Layer in the Program.
+
+`RecoveryStory.layers`, when present, lists each Layer's annual aggregate limit, or `null` for Layers without one. `layerViews` copies it to the matching `LayerView` and uses `untilStep` to select the position shown by the gauge.
 
 `formatAmount`, `formatPercent`, `layerTerms`, `layerKey` and `assignFills` are exported for building schedules and side panels that match the chart.
 
@@ -106,12 +110,16 @@ Set any of these on `:root` or on an element around the chart:
   --rt-paid: rgba(22, 32, 51, 0.24);
   --rt-unpaid-hatch: rgba(22, 32, 51, 0.32);
   --rt-input-line: var(--rt-ink);
+  --rt-gauge-track: #d5d9df;
+  --rt-gauge-fill: var(--rt-ink);
 }
 ```
 
 Layer colours come from the response: a block's `colorOverride` wins, otherwise each `colorKey` gets a fill from a built-in set.
 
 `--rt-paid` shades the paid fill and the waterfall's stage bars. `--rt-unpaid-hatch` colours the hatching for amounts absorbed by the annual aggregate deductible or blocked by a limit. `--rt-input-line` colours the line for the amount the Layer saw.
+
+`--rt-gauge-track` and `--rt-gauge-fill` colour the annual limit gauge. Exhausted Layers use `--rt-surface` to soften the Layer fill.
 
 ## Documentation
 

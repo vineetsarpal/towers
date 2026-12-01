@@ -31,10 +31,40 @@ export type TowerChartProps = {
 export const statusClass = (status: string | null | undefined) =>
   status ? `rt-status-${status.replace(/\s+/g, '-')}` : ''
 
-function recoveryLabel(view: LayerView): string {
-  const limit = view.after.limitLeft === null ? 'No aggregate limit' : `${formatAmount(view.after.limitLeft)} limit left`
+function limitLabel(limitLeft: number, aggregateLimit: number | null | undefined): string {
+  const left = formatAmount(limitLeft)
+  return aggregateLimit == null ? `${left} limit left` : `${left} of ${formatAmount(aggregateLimit)} annual limit left`
+}
+
+function isExhausted(limitLeft: number, aggregateLimit: number): boolean {
+  return aggregateLimit > 0 && limitLeft <= 1e-9
+}
+
+function recoveryLabel(view: LayerView, exhausted: boolean): string {
+  const { limitLeft, reinstatementsUsed } = view.after
+  const limit = limitLeft === null ? 'No aggregate limit' : limitLabel(limitLeft, view.aggregateLimit)
   const riskPayment = view.paidForRisk === view.paid ? '' : ` ${formatAmount(view.paidForRisk)} paid for this risk.`
-  return `${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${limit}, ${view.after.reinstatementsUsed} reinstatements used.${riskPayment}`
+  return `${exhausted ? 'Exhausted. ' : ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${limit}, ${reinstatementsUsed} reinstatements used.${riskPayment}`
+}
+
+function LimitGauge({ limitLeft, aggregateLimit }: { limitLeft: number; aggregateLimit: number }) {
+  const exhausted = isExhausted(limitLeft, aggregateLimit)
+  const value = Math.max(0, Math.min(aggregateLimit, limitLeft))
+  return (
+    <>
+      <span
+        className="rt-limit-gauge"
+        role="meter"
+        aria-label={`${exhausted ? 'Exhausted. ' : ''}${limitLabel(limitLeft, aggregateLimit)}`}
+        aria-valuemin={0}
+        aria-valuemax={aggregateLimit}
+        aria-valuenow={value}
+      >
+        <span className="rt-gauge-fill" style={{ width: `${value / aggregateLimit * 100}%` }} />
+      </span>
+      {exhausted && <span className="rt-recovery-exhausted">Exhausted</span>}
+    </>
+  )
 }
 
 function RecoveryOverlay({ shape, view, y, label }: {
@@ -185,9 +215,11 @@ export default function TowerChart({
           }
           const state = selectedKey === null ? '' : selectedKey === key ? ' is-selected' : ' is-dimmed'
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
-          const summary = view ? recoveryLabel(view) : undefined
+          const exhausted = block.layerType === 'XOL' && view?.after.limitLeft != null &&
+            view.aggregateLimit != null && isExhausted(view.after.limitLeft, view.aggregateLimit)
+          const summary = view ? recoveryLabel(view, exhausted) : undefined
           const layer = {
-            className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}`,
+            className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}${exhausted ? ' rt-exhausted' : ''}`,
             style: layerCedant ? style : { ...style, backgroundColor: ownFills.get(block.colorKey) },
             title: [block.layerName, ...labels, ...(summary ? [summary] : [])].filter((v, i, all) => all.indexOf(v) === i).join('\n'),
           }
@@ -221,28 +253,47 @@ export default function TowerChart({
         {captions.map((c) => {
           const at = y(c.to)
           const markInside = lossAt !== null && lossAt >= at && (lossAt - at) * HEIGHT < 18
-          const size = { maxWidth: `${(c.x1 - c.x0) * 100}%`, bottom: `${at * 100}%` }
-          return (
-            <Fragment key={c.key}>
-              <span
-                className="rt-caption"
-                style={{ ...size, left: `${c.x0 * 100}%` }}
-              >
-                {c.recovery && (
-                  <span className="rt-recovery-stage" role="img" aria-label={`Inuring stage ${c.recovery.inuringStage}`}>
-                    {c.recovery.inuringStage}
-                  </span>
-                )}
-                {c.text}
-              </span>
-              {c.recovery && c.recovery.aboveLimit > 0 && (
-                <span
-                  className={`rt-recovery-above${markInside ? ' rt-recovery-above-inside' : ''}`}
-                  style={{ ...size, right: `${(1 - c.x1) * 100}%` }}
-                >
-                  ↑ {formatAmount(c.recovery.aboveLimit)} above
+          const width = `${(c.x1 - c.x0) * 100}%`
+          const bottom = `${at * 100}%`
+          const left = `${c.x0 * 100}%`
+          const right = `${(1 - c.x1) * 100}%`
+          const aggregateLimit = c.recovery?.aggregateLimit
+          const limitLeft = c.recovery?.after.limitLeft
+          const gauge = c.isXol && aggregateLimit != null && aggregateLimit > 0 && limitLeft != null
+            ? <LimitGauge limitLeft={limitLeft} aggregateLimit={aggregateLimit} />
+            : null
+          const aboveLimit = c.recovery?.aboveLimit ?? 0
+          // A marker moved inside to clear the gross loss flag shares the caption's row.
+          const shareRow = gauge !== null && markInside && aboveLimit > 0
+          const caption = (
+            <span className="rt-caption" style={shareRow ? undefined : { maxWidth: width, bottom, left }}>
+              {c.recovery && (
+                <span className="rt-recovery-stage" role="img" aria-label={`Inuring stage ${c.recovery.inuringStage}`}>
+                  {c.recovery.inuringStage}
                 </span>
               )}
+              {gauge}
+              {c.text}
+            </span>
+          )
+          const marker = aboveLimit > 0 && (
+            <span
+              className={`rt-recovery-above${markInside ? ' rt-recovery-above-inside' : ''}`}
+              style={shareRow ? undefined : { maxWidth: width, bottom, right }}
+            >
+              ↑ {formatAmount(aboveLimit)} above
+            </span>
+          )
+          if (shareRow) return (
+            <span key={c.key} className="rt-caption-row" style={{ width, bottom, left }}>
+              {caption}
+              {marker}
+            </span>
+          )
+          return (
+            <Fragment key={c.key}>
+              {caption}
+              {marker}
             </Fragment>
           )
         })}

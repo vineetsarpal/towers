@@ -147,7 +147,7 @@ export function towerShapes(tower: Tower): Shape[] {
   return shapes
 }
 
-export type Caption = { key: string; text: string; x0: number; x1: number; to: number | null; recovery?: LayerView }
+export type Caption = { key: string; text: string; x0: number; x1: number; to: number | null; recovery?: LayerView; isXol?: boolean }
 
 /**
  * Captions sit above reinsurer blocks, or cedant blocks if there are no reinsurer blocks.
@@ -170,7 +170,7 @@ export function layerCaptions(shapes: Shape[], recoveryFor?: (block: VerticalBlo
       const terms = layerTerms(block)
       target.set(key, {
         key, text: terms ? `${block.layerName}, ${terms}` : (block.layerName ?? layerKey(block)), x0, x1, to,
-        ...(recovery && { recovery }),
+        ...(recovery && { recovery, isXol: block.layerType === 'XOL' }),
       })
     }
   }

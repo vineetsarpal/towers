@@ -9,15 +9,19 @@ export function layerViews(
   { riskId, untilStep = Infinity }: { riskId: string; untilStep?: number },
 ): LayerView[] {
   const steps = story.steps.filter((step) => step.step <= untilStep)
+  const storyLayers = new Map(story.layers?.map((layer) => [recoveryLayerKey(layer), layer]))
   const layers = new Map<string, { occurrenceKey: string; view: LayerView }>()
   for (const step of steps) {
     if (step.riskId !== riskId) continue
     const { contractRef, layerRef, inuringStage, occurrenceKey, after } = step
-    layers.set(recoveryLayerKey(step), {
+    const key = recoveryLayerKey(step)
+    const storyLayer = storyLayers.get(key)
+    layers.set(key, {
       occurrenceKey,
       view: {
         contractRef, layerRef, inuringStage, after, input: 0,
         absorbedByAad: 0, paid: 0, blockedByLimit: 0, aboveLimit: 0, paidForRisk: 0,
+        ...(storyLayer && { aggregateLimit: storyLayer.aggregateLimit }),
       },
     })
   }
