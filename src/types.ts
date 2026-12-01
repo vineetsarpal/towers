@@ -138,7 +138,7 @@ export interface StorySnapshotLayer {
   layerRef: string
   /** Paid across all Risks through the snapshot's last Step. */
   paid: number
-  /** Premium across all Risks through the snapshot's last Step, including refunds. */
+  /** Reinstatement premium across all Risks through the snapshot's last Step, including refunds. */
   reinstatementPremium: number
   /** The Layer's latest included position or its opening position. */
   position: StoryPosition
