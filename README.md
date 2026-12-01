@@ -67,7 +67,7 @@ Shows an Event's gross loss, the amount ceded at each inuring stage and the net 
 
 In the reinsurer Viewpoint, the waterfall shows Our share at each inuring stage. Tower tooltips include Our share when the recovery view supplies it.
 
-**Breaking type change in 0.6.0.** `StoryEvent.netRetained`, `StoryEvent.stages[].ceded`, and `StoryStep.ceded` and `retained` are now typed as `number | null`. They are null in the reinsurer Viewpoint. Check for null before using them in arithmetic. The reinsurer Viewpoint supplies `ourShare` on stages and Steps.
+**Breaking type change in 0.4.2.** `StoryEvent.netRetained`, `StoryEvent.stages[].ceded`, and `StoryStep.ceded` and `retained` are now typed as `number | null`. They are null in the reinsurer Viewpoint. Check for null before using them in arithmetic. The reinsurer Viewpoint supplies `ourShare` on stages and Steps.
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |

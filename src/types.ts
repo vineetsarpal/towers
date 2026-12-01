@@ -123,6 +123,7 @@ export interface StoryStep {
   /** Our share of paid in the reinsurer Viewpoint. */
   ourShare?: number
   reinstatementPremium: number
+  /** Our share of this Step's reinstatement premium. Present only in the reinsurer Viewpoint. */
   reinstatementPremiumOurShare?: number
   before: StoryPosition
   after: StoryPosition
@@ -142,9 +143,11 @@ export interface StorySnapshotLayer {
   layerRef: string
   /** Paid across all Risks through the snapshot's last Step. */
   paid: number
+  /** Our share of cumulative paid. Present only in the reinsurer Viewpoint. */
   ourShare?: number
   /** Reinstatement premium across all Risks through the snapshot's last Step, including refunds. */
   reinstatementPremium: number
+  /** Our share of cumulative reinstatement premium. Present only in the reinsurer Viewpoint. */
   reinstatementPremiumOurShare?: number
   /** The Layer's latest included position or its opening position. */
   position: StoryPosition

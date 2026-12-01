@@ -60,7 +60,7 @@ function recoveryLabel(view: LayerView, limit: LimitState | null): string {
   const { limitLeft, reinstatementsUsed } = view.after
   const annualLimit = limit?.label ?? (limitLeft === null ? 'No aggregate limit' : `${formatAmount(limitLeft)} limit left`)
   const riskPayment = view.paidForRisk === view.paid ? '' : ` ${formatAmount(view.paidForRisk)} paid for this risk.`
-  const ourShare = view.ourShare === undefined ? '' : ` ${formatAmount(view.ourShare)} our share.`
+  const ourShare = view.ourShare === undefined ? '' : ` ${formatAmount(view.ourShare)} Our share.`
   return `${limit?.prefix ?? ''}${formatAmount(view.paid)} paid of ${formatAmount(view.input)} seen. ${annualLimit}, ${reinstatementsUsed} reinstatements used.${riskPayment}${ourShare}`
 }
 
