@@ -151,18 +151,29 @@ export interface StorySnapshot {
   layers: StorySnapshotLayer[]
 }
 
+export interface StoryLayer {
+  contractRef: string
+  /** Supplied or assigned Layer reference. */
+  layerRef: string
+  /** The annual aggregate limit, or null for a Layer without one. */
+  aggregateLimit: number | null
+}
+
 export interface RecoveryStory {
   stages: StoryStage[]
   steps: StoryStep[]
   events: StoryEvent[]
   /** When present, one snapshot per Event in the same order as events. */
   snapshots?: StorySnapshot[]
+  /** Every Layer, in the order of the response's layers array. */
+  layers?: StoryLayer[]
 }
 
 export interface LayerView {
   contractRef: string
   layerRef: string
   inuringStage: number
+  aggregateLimit?: number | null
   /** The latest running input for this Risk's latest occurrence on the Layer. */
   input: number
   absorbedByAad: number

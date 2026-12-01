@@ -59,6 +59,27 @@ const story: RecoveryStory = {
 }
 
 describe('layerViews', () => {
+  it('copies the aggregate limit by Contract and Layer reference', () => {
+    const updated = {
+      ...story,
+      layers: [
+        { contractRef: 'River XL', layerRef: 'L1', aggregateLimit: 200 },
+        { contractRef: 'Overflow XL', layerRef: 'L1', aggregateLimit: 500 },
+        { contractRef: 'River XL', layerRef: 'L2', aggregateLimit: null },
+      ],
+      steps: [...story.steps, { ...first, step: 3, layerRef: 'L2' }],
+    }
+
+    expect(layerViews(updated, { riskId: 'A' })).toMatchObject([
+      { aggregateLimit: 200, after: afterSecond },
+      { aggregateLimit: null },
+    ])
+    expect(layerViews(updated, { riskId: 'A', untilStep: 1 })).toMatchObject([
+      { aggregateLimit: 200, after: afterFirst },
+    ])
+    expect(layerViews(story, { riskId: 'A' })[0]).not.toHaveProperty('aggregateLimit')
+  })
+
   it('shows whole-event amounts with each Risk’s own payment', () => {
     const occurrence = {
       contractRef: 'River XL', layerRef: 'L1', inuringStage: 2, input: 100,
