@@ -86,21 +86,35 @@ describe('ClaimStory', () => {
   it('starts at the last Step and moves through sorted, interleaved Steps of the current Event', () => {
     render(<ClaimStory data={data} story={{ ...story, steps: [...story.steps].reverse() }} />)
     expect(screen.getByText('Step 2 of 2')).toBeTruthy()
-    expect(screen.getByText('Stage 1 L1 paid 75.').getAttribute('aria-live')).toBe('polite')
+    expect(screen.getByText('Per-event XL L1 paid 75.').getAttribute('aria-live')).toBe('polite')
     expect(cutoff()).toBe('3')
     expect(button('Next step').disabled).toBe(true)
 
     const waterfall = screen.getByRole('list', { name: 'Recovery waterfall' })
     click('Previous step')
     expect(screen.getByText('Step 1 of 2')).toBeTruthy()
-    expect(screen.getByText('Stage 1 L1 paid 50.')).toBeTruthy()
+    expect(screen.getByText('Per-event XL L1 paid 50.')).toBeTruthy()
     expect(cutoff()).toBe('1')
     expect(button('Previous step').disabled).toBe(true)
     expect(screen.getByRole('list', { name: 'Recovery waterfall' })).toBe(waterfall)
 
     click('Next step')
-    expect(screen.getByText('Stage 1 L1 paid 75.')).toBeTruthy()
+    expect(screen.getByText('Per-event XL L1 paid 75.')).toBeTruthy()
     expect(cutoff()).toBe('3')
+  })
+
+  it('names each Step by its Layer kind and keeps the mixed stage label on the waterfall', () => {
+    const stageLabel = 'Per-event XL and aggregate XL'
+    render(<ClaimStory data={data} story={{
+      stages: [{ inuringStage: 1, rank: 4, label: stageLabel }],
+      steps: [first, { ...first, step: 2, basis: 'AGR', layerRef: 'L2', occurrenceKey: 'AGR' }],
+      events: [{ key: 'River', gross: 2_000, netRetained: 1_900, stages: [{ inuringStage: 1, ceded: 100 }] }],
+    }} />)
+
+    expect(screen.getByText('Aggregate XL L2 paid 50.')).toBeTruthy()
+    click('Previous step')
+    expect(screen.getByText('Per-event XL L1 paid 50.')).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Recovery waterfall' })).getByText(stageLabel)).toBeTruthy()
   })
 
   it('hides Step controls and caption on an Event without Steps', () => {
@@ -169,11 +183,11 @@ describe('ClaimStory', () => {
     }} />)
 
     expect(screen.getByText('Step 2 of 2')).toBeTruthy()
-    expect(screen.getByText('Stage 1 L1 paid 75.')).toBeTruthy()
+    expect(screen.getByText('Per-event XL L1 paid 75.')).toBeTruthy()
     expect(cutoff()).toBe('3')
     click(/Wind/)
     expect(screen.getByText('Step 2 of 2')).toBeTruthy()
-    expect(screen.getByText('Stage 1 L1 paid 25 after Wind went down.')).toBeTruthy()
+    expect(screen.getByText('Per-event XL L1 paid 25 after Wind went down.')).toBeTruthy()
     expect(cutoff()).toBe('4')
     click('Previous step')
     expect(cutoff()).toBe('2')
