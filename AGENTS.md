@@ -33,6 +33,8 @@ Commit subjects are short and imperative. A PR states the behaviour change, the 
 
 ## Releases
 
+Releases bump the patch number, and it carries on into two digits (0.4.9, then 0.4.10, 0.4.11 and so on). The minor number is reserved for big changes, and only the maintainer decides when to bump it.
+
 1. `npm version <x.y.z> --no-git-tag-version` and commit.
 2. Push a tag named `towers-v<version>`. `publish-towers.yml` checks the tag matches the version, then runs `npm stage publish` through npm trusted publishing, with provenance. No npm token is stored in the repo.
 3. A maintainer approves the staged release on npmjs.com with two-factor authentication before it is public.
