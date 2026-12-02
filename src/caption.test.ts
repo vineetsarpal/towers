@@ -67,3 +67,12 @@ it.each([[0, 'AAD used up.'], [60, '60 of 100 AAD left.']])('describes AAD chang
 it('falls back when the stage label is missing', () => {
   expect(stepCaption({ ...step, inuringStage: 2 }, story)).toBe('Stage 2 L2 no change.')
 })
+
+it('describes a re-offer and keeps the other sentences', () => {
+  expect(stepCaption({
+    ...step, paid: 75, blockedByLimit: -75, blockedBy: 'annual', reofferedBy: 'claim-a-cut',
+    ourShare: 30, reinstatementPremium: 45,
+    before: { ...position, limitLeft: 1_000 },
+    after: { ...position, limitLeft: 925, reinstatementsUsed: 1 },
+  }, story)).toBe('Per-risk and per-claim XL L2 paid 75 after claim-a-cut went down. 30 Our share. 925 of 1K annual limit left. First reinstatement used, 45 premium due.')
+})

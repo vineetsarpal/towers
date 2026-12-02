@@ -10,7 +10,7 @@ const negative = (value: number) => value < -EPSILON
 export function stepCaption(step: StoryStep, story: Pick<RecoveryStory, 'stages' | 'layers'>): string {
   const { before, after, input, inuringStage, contractRef, layerRef, paid, absorbedByAad,
     blockedByLimit, blockedBy, aboveLimit, notCovered, belowAttachment, ourShare,
-    reinstatementPremium } = step
+    reinstatementPremium, reofferedBy } = step
   const stage = story.stages.find((stage) => stage.inuringStage === inuringStage)
   const layer = story.layers?.find((layer) => layer.contractRef === contractRef && layer.layerRef === layerRef)
   const clauses: string[] = []
@@ -28,7 +28,10 @@ export function stepCaption(step: StoryStep, story: Pick<RecoveryStory, 'stages'
     clauses.push(changed && Math.abs(belowAttachment) > EPSILON ? 'nothing paid' : 'no change')
   }
 
-  const sentences = [`${stage?.label || `Stage ${inuringStage}`} ${layerRef} ${clauses.join(', ')}.`]
+  const subject = `${stage?.label || `Stage ${inuringStage}`} ${layerRef}`
+  const sentences = [reofferedBy === undefined
+    ? `${subject} ${clauses.join(', ')}.`
+    : `${subject} paid ${formatAmount(paid)} after ${reofferedBy} went down.`]
   if (ourShare !== undefined && Math.abs(ourShare) > EPSILON) sentences.push(`${formatAmount(ourShare)} Our share.`)
 
   const { aggregateLimit, aad, reinstatements } = layer ?? {}

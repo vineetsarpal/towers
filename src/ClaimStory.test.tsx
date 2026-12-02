@@ -155,6 +155,32 @@ describe('ClaimStory', () => {
     expect(cutoff()).toBe('2')
   })
 
+  it.each([true, false])('shows re-offers under the reducing Event (snapshots: %s)', (withSnapshots) => {
+    const reoffer = {
+      ...first, step: 4, date: '2026-03-01', paid: 25, blockedByLimit: -25,
+      blockedBy: 'annual' as const, reofferedBy: 'Wind',
+    }
+    render(<ClaimStory data={data} story={{
+      ...story,
+      steps: [reoffer, ...story.steps],
+      snapshots: withSnapshots
+        ? story.snapshots?.map((snapshot, index) => index === 0 ? snapshot : { ...snapshot, untilStep: 4 })
+        : undefined,
+    }} />)
+
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    expect(screen.getByText('Stage 1 L1 paid 75.')).toBeTruthy()
+    expect(cutoff()).toBe('3')
+    click(/Wind/)
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    expect(screen.getByText('Stage 1 L1 paid 25 after Wind went down.')).toBeTruthy()
+    expect(cutoff()).toBe('4')
+    click('Previous step')
+    expect(cutoff()).toBe('2')
+    click(/Hail/)
+    expect(cutoff()).toBe('4')
+  })
+
   it('plays at the given interval, stops at the last Event and restarts from the first', () => {
     vi.useFakeTimers()
     render(<ClaimStory data={data} story={story} playInterval={100} />)
