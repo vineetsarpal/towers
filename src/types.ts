@@ -89,8 +89,10 @@ export interface StoryStage {
   inuringStage: number
   rank: number
   /**
-   * From the stage's Layers: 'Proportional', 'Per-risk and per-claim XL',
-   * 'Per-event XL', 'Aggregate XL', or 'Stage n' for a mixed stage.
+   * Lists the groups present in the stage in this order: 'Proportional',
+   * 'Per-risk and per-claim XL' (CLM/RSK), 'Per-event XL', 'Aggregate XL'.
+   * In mixed stages, lowercase the first letter of each label after the first,
+   * separate labels with commas and join the final pair with ' and '.
    */
   label: string
 }

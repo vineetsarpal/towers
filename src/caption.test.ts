@@ -35,7 +35,17 @@ it.each<[string, Partial<StoryStep>, string]>([
   ['Our share', { paid: -50, ourShare: -10 }, 'released 50. -10 Our share.'],
   ['clause order', { paid: 4, absorbedByAad: 3, blockedByLimit: 2, blockedBy: 'event', aboveLimit: 1, notCovered: 5 }, 'paid 4, 3 absorbed by the AAD, 2 blocked: event limit used up, 1 above the limit, 5 not covered (outside the Contract period).'],
 ])('describes %s', (_, fields, wording) => {
-  expect(stepCaption({ ...step, ...fields }, { stages })).toBe(`Per-risk and per-claim XL L2 ${wording}`)
+  expect(stepCaption({ ...step, ...fields }, { stages })).toBe(`Per-risk XL L2 ${wording}`)
+})
+
+it.each<[StoryStep['basis'], string]>([
+  ['proportional', 'Proportional'],
+  ['CLM', 'Per-claim XL'],
+  ['RSK', 'Per-risk XL'],
+  ['EVT', 'Per-event XL'],
+  ['AGR', 'Aggregate XL'],
+])('names a %s Step for its Layer kind', (basis, label) => {
+  expect(stepCaption({ ...step, basis }, { stages })).toBe(`${label} L2 no change.`)
 })
 
 const story: Pick<RecoveryStory, 'stages' | 'layers'> = {
@@ -51,21 +61,21 @@ it('matches the example verbatim', () => {
     ...step, paid: 300, reinstatementPremium: 90,
     before: { ...position, limitLeft: 1_000 },
     after: { ...position, limitLeft: 700, reinstatementsUsed: 1 },
-  }, story)).toBe('Per-risk and per-claim XL L2 paid 300. 700 of 1K annual limit left. First reinstatement used, 90 premium due.')
+  }, story)).toBe('Per-risk XL L2 paid 300. 700 of 1K annual limit left. First reinstatement used, 90 premium due.')
 })
 
 it('describes exhausted annual limit', () => {
   expect(stepCaption({ ...step, paid: 100, after: { ...position, limitLeft: 1e-10 } }, story))
-    .toBe('Per-risk and per-claim XL L2 paid 100. Annual limit exhausted.')
+    .toBe('Per-risk XL L2 paid 100. Annual limit exhausted.')
 })
 
 it.each([[0, 'AAD used up.'], [60, '60 of 100 AAD left.']])('describes AAD changing to %s', (aadLeft, wording) => {
   expect(stepCaption({ ...step, absorbedByAad: 100 - aadLeft, before: { ...position, aadLeft: 100 }, after: { ...position, aadLeft } }, story))
-    .toBe(`Per-risk and per-claim XL L2 ${100 - aadLeft} absorbed by the AAD. ${wording}`)
+    .toBe(`Per-risk XL L2 ${100 - aadLeft} absorbed by the AAD. ${wording}`)
 })
 
-it('falls back when the stage label is missing', () => {
-  expect(stepCaption({ ...step, inuringStage: 2 }, story)).toBe('Stage 2 L2 no change.')
+it('names the Layer kind when the story has no stage labels', () => {
+  expect(stepCaption(step, { stages: [] })).toBe('Per-risk XL L2 no change.')
 })
 
 it('describes a re-offer and keeps the other sentences', () => {
@@ -74,5 +84,5 @@ it('describes a re-offer and keeps the other sentences', () => {
     ourShare: 30, reinstatementPremium: 45,
     before: { ...position, limitLeft: 1_000 },
     after: { ...position, limitLeft: 925, reinstatementsUsed: 1 },
-  }, story)).toBe('Per-risk and per-claim XL L2 paid 75 after claim-a-cut went down. 30 Our share. 925 of 1K annual limit left. First reinstatement used, 45 premium due.')
+  }, story)).toBe('Per-risk XL L2 paid 75 after claim-a-cut went down. 30 Our share. 925 of 1K annual limit left. First reinstatement used, 45 premium due.')
 })

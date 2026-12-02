@@ -1,17 +1,27 @@
 import { formatAmount } from './tower.js'
 import type { RecoveryStory, StoryStep } from './types.js'
 
+const stepKindLabels: Readonly<Record<StoryStep['basis'], string>> = {
+  proportional: 'Proportional',
+  CLM: 'Per-claim XL',
+  RSK: 'Per-risk XL',
+  EVT: 'Per-event XL',
+  AGR: 'Aggregate XL',
+}
 const ordinals = ['First', 'Second', 'Third']
 /** Amounts closer to zero than this are treated as zero, so float noise never prints "0". */
 const EPSILON = 1e-9
 const positive = (value: number) => value > EPSILON
 const negative = (value: number) => value < -EPSILON
 
+/**
+ * Describes a Step using its Layer kind and terms.
+ * The signature retains the unused `story.stages` field for caller compatibility.
+ */
 export function stepCaption(step: StoryStep, story: Pick<RecoveryStory, 'stages' | 'layers'>): string {
-  const { before, after, input, inuringStage, contractRef, layerRef, paid, absorbedByAad,
+  const { before, after, input, basis, contractRef, layerRef, paid, absorbedByAad,
     blockedByLimit, blockedBy, aboveLimit, notCovered, belowAttachment, ourShare,
     reinstatementPremium, reofferedBy } = step
-  const stage = story.stages.find((stage) => stage.inuringStage === inuringStage)
   const layer = story.layers?.find((layer) => layer.contractRef === contractRef && layer.layerRef === layerRef)
   const clauses: string[] = []
 
@@ -28,7 +38,7 @@ export function stepCaption(step: StoryStep, story: Pick<RecoveryStory, 'stages'
     clauses.push(changed && Math.abs(belowAttachment) > EPSILON ? 'nothing paid' : 'no change')
   }
 
-  const subject = `${stage?.label || `Stage ${inuringStage}`} ${layerRef}`
+  const subject = `${stepKindLabels[basis]} ${layerRef}`
   const sentences = [reofferedBy === undefined
     ? `${subject} ${clauses.join(', ')}.`
     : `${subject} paid ${formatAmount(paid)} after ${reofferedBy} went down.`]

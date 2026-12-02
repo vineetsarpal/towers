@@ -89,7 +89,7 @@ Steps through a year of Events from a `POST /recoveries` response with `trace: t
 
 Use Previous step and Next step to inspect Steps within the selected Event. The Step counter and caption follow the selection, and the towers update through that Step. The waterfall continues to show the Event's recovery. Moving between Steps pauses Play. Each Event opens at its last Step, including when you change the controlled `eventIndex`. Events without Steps omit the Step controls and caption. A re-offer Step appears under the Event whose reduction freed limit, and its caption identifies the reducing Loss with `reofferedBy`.
 
-Import `stepCaption(step, story)` to display the same plain-language Estimate elsewhere. The helper reads the Step and the story's `stages` and optional `layers`. It formats amounts without currency.
+Import `stepCaption(step, story)` to display the same plain-language Estimate elsewhere. The caption starts with the Step's Layer kind from `step.basis` and its Layer reference. The helper uses the Step and the story's optional `layers` and formats amounts without currency.
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
