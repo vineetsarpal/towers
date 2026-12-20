@@ -252,7 +252,7 @@ export default function TowerChart({
 
   const lossTop = top || openRecoveryTop
   const lossAt = loss !== null && lossTop > 0 ? y(Math.min(loss, lossTop)) : null
-  const { plot, labels: fitted, under } = useLabels(shapes, captions, y, HEIGHT, loss)
+  const { plot, labels: fitted, under } = useLabels(shapes, captions, y, HEIGHT)
 
   return (
     <div className="rt-chart">
@@ -280,7 +280,6 @@ export default function TowerChart({
           const missingTerms = heading !== undefined && heading !== caption?.text ? layerTerms(block) : null
           const style = {
             paddingTop: fit?.paddingTop || undefined,
-            paddingBottom: fit?.paddingBottom,
             left: `${shape.x0 * 100}%`,
             width: `${(shape.x1 - shape.x0) * 100}%`,
             bottom: `${bottom * 100}%`,
@@ -363,7 +362,8 @@ export default function TowerChart({
               {c.recovery.inuringStage}
             </span>
           )
-          const caption = (
+          // Too narrow for any of the name: leave out the box, but keep the text for screen readers.
+          const caption = heading === '' ? <span className="rt-sr-only">{c.text}</span> : (
             <span className={cover ? 'rt-caption rt-caption-status-row' : 'rt-caption'} style={shareRow ? undefined : { maxWidth: width, bottom, left }}>
               {cover ? (
                 <>

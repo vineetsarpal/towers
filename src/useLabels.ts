@@ -21,35 +21,41 @@ function groupCaptions(shapes: Shape[], captions: Caption[]) {
   return { members, under }
 }
 
+/** Room for the badge, gauge, dots and bucket beside a caption in a recovery view. */
+const STATUS_WIDTH = 150
+
 type Scale = (amount: number | null) => number
 
 function layout(shapes: Shape[], groups: ReturnType<typeof groupCaptions>, y: Scale, height: number,
-  width: number, plotHeight: number, measure: Measure, flag?: { left: number; top: number; bottom: number }) {
+  width: number, plotHeight: number, measure: Measure) {
   const blockHeight = (shape: Shape) => (y(shape.to) - y(shape.from)) * height
   const blocks = new Map<Shape, ReturnType<typeof fitBlock>>()
   const headings = new Map<Caption, string>()
+  const reach = new Map<Caption, number>()
   for (const [c, members] of groups.members) {
     const name = members[0]?.block.layerName ?? c.key
-    headings.set(c, c.recovery ? c.text : fitCaption(c.text, name, (c.x1 - c.x0) * width,
-      Math.min(...members.map(blockHeight)), measure))
+    const heading = c.recovery ? c.text : fitCaption(c.text, name, (c.x1 - c.x0) * width,
+      Math.min(...members.map(blockHeight)), measure)
+    headings.set(c, heading)
+    const drawn = Math.max(...heading.split('\n').map(line => measure(line, 'caption'))) + 10
+    reach.set(c, c.x0 * width + drawn + (c.recovery ? STATUS_WIDTH : 0))
   }
   for (const s of shapes) {
     const c = groups.under.get(s)
-    const reserved = c ? captionHeight(headings.get(c)!) : 0
+    const reserved = c && reach.get(c)! > s.x0 * width ? captionHeight(headings.get(c)!) : 0
     const border = s.to === null ? 1 : 0
-    const top = plotHeight * (1 - y(s.to)) + border
     blocks.set(s, fitBlock(blockLines(s.block), {
       width: (s.x1 - s.x0) * width,
       height: (y(s.to) - y(s.from)) * plotHeight - border,
+      captioned: Boolean(c),
       captionHeight: reserved,
       retention: s.block.isRetention,
-      flag: flag && { left: flag.left - s.x0 * width, top: flag.top - top, bottom: flag.bottom - top },
     }, measure, blockHeight(s)))
   }
   return { blocks, headings }
 }
 
-export function useLabels(shapes: Shape[], captions: Caption[], y: Scale, height: number, loss: number | null) {
+export function useLabels(shapes: Shape[], captions: Caption[], y: Scale, height: number) {
   const groups = useMemo(() => groupCaptions(shapes, captions), [shapes, captions])
   const plot = useRef<HTMLDivElement>(null)
   const [labels, setLabels] = useState<ReturnType<typeof layout>>()
@@ -80,10 +86,7 @@ export function useLabels(shapes: Shape[], captions: Caption[], y: Scale, height
       const width = rect.width
       if (width <= 0 || width === lastWidth) return
       lastWidth = width
-      const flag = node?.querySelector('.rt-loss-flag')?.getBoundingClientRect()
-      setLabels(layout(shapes, groups, y, height, width, rect.height || height, measure, flag && {
-        left: flag.left - rect.left, top: flag.top - rect.top, bottom: flag.bottom - rect.top,
-      }))
+      setLabels(layout(shapes, groups, y, height, width, rect.height || height, measure))
       sample.textContent = ''
     }
     function fontsLoaded() {
@@ -100,7 +103,7 @@ export function useLabels(shapes: Shape[], captions: Caption[], y: Scale, height
       document.fonts?.removeEventListener('loadingdone', fontsLoaded)
       ruler.remove()
     }
-  }, [shapes, groups, y, height, loss])
+  }, [shapes, groups, y, height])
 
   return { plot, labels, under: groups.under }
 }

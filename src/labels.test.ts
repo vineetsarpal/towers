@@ -3,7 +3,7 @@ import { fitBlock, fitCaption } from './labels.js'
 
 const measure = (text: string) => text.length * 6
 const fit = (width: number, height: number, labels = ['Amber Re', '25%'], caption = 0) =>
-  fitBlock(labels, { width, height, captionHeight: caption, retention: false }, measure)
+  fitBlock(labels, { width, height, captioned: caption > 0, captionHeight: caption, retention: false }, measure)
 
 it('keeps the centred original down to the last pixel and drops trailing rows by height', () => {
   expect(fit(56, 64, undefined, 16)).toEqual({
@@ -50,7 +50,7 @@ it.each(['10M xs 10M', 'Placed at 85%', '12.345%'])('never shortens %s or skips 
 
 it('treats a retention share as a whole figure', () => {
   const retention = (width: number, height: number) =>
-    fitBlock(['Retention 15%'], { width, height, captionHeight: 0, retention: true }, measure).lines
+    fitBlock(['Retention 15%'], { width, height, captioned: false, captionHeight: 0, retention: true }, measure).lines
   expect(retention(86, 34)).toEqual(['Retention 15%'])
   expect(retention(85, 34)).toEqual(['Retention', '15%'])
   expect(retention(85, 29)).toEqual(['Retention'])
@@ -59,9 +59,27 @@ it('treats a retention share as a whole figure', () => {
 })
 
 it('leaves room for the actual caption height', () => {
-  expect(fit(56, 80, undefined, 30).paddingTop).toBe(30)
+  expect(fit(56, 80, undefined, 30).paddingTop).toBe(27)
   expect(fit(56, 80, undefined, 16).paddingTop).toBe(0)
-  expect(fit(56, 28, undefined, 16).lines).toEqual([])
+  expect(fit(17, 100, undefined, 16)).toMatchObject({ sideways: true, paddingTop: 16 })
+  expect(fit(56, 28, undefined, 16)).toMatchObject({ lines: ['Amber Re'], paddingTop: 13 })
+  expect(fit(56, 27, undefined, 16).lines).toEqual([])
+})
+
+it('leaves text in thin blocks alone when the caption stops short of them', () => {
+  const beyond = (height: number) =>
+    fitBlock(['Amber Re', '25%'], { width: 56, height, captioned: true, captionHeight: 0, retention: false }, measure)
+  expect(beyond(14)).toMatchObject({ lines: ['Amber Re'], paddingTop: 0 })
+  expect(beyond(40)).toMatchObject({ lines: ['Amber Re'], paddingTop: 0 })
+})
+
+it('never cuts inside a word that holds a digit', () => {
+  expect(fit(62, 28, ['10M xs 20M']).lines).toEqual(['10M xs…'])
+  expect(fit(60, 28, ['Cat 2025 XL']).lines).toEqual(['Cat…'])
+  expect(fit(68, 28, ['Cat 2025 XL']).lines).toEqual(['Cat 2025…'])
+  expect(fit(32, 28, ['2025']).lines).toEqual(['2025'])
+  expect(fit(31, 27, ['2025']).lines).toEqual([])
+  expect(fitCaption('10M xs 20M, 5M xs 1M', '10M xs 20M', 64, 40, measure)).toBe('10M xs…')
 })
 
 it('removes all terms before wrapping or shortening the caption', () => {
@@ -74,13 +92,6 @@ it('removes all terms before wrapping or shortening the caption', () => {
   expect(caption(63)).toBe('North\nBay')
   expect(caption(63, 93)).toBe('North B…')
   expect(caption(39)).toBe('Nor…')
+  expect(fitCaption(text, 'North Bay', 33, 40, measure)).toBe('')
 })
 
-it('only moves labels covered by a loss flag and hides them if neither gap holds a line', () => {
-  const box = { width: 100, height: 120, captionHeight: 16, retention: false }
-  const labels = ['Amber Re', '25%']
-  const flag = { left: 50, top: 43, bottom: 61 }
-  expect(fitBlock(labels, { ...box, flag }, measure).paddingTop).toBe(61)
-  expect(fitBlock(labels, { ...box, flag: { ...flag, left: 90 } }, measure).paddingTop).toBe(0)
-  expect(fitBlock(labels, { ...box, height: 42, flag: { left: 0, top: 30, bottom: 48 } }, measure).lines).toEqual([])
-})

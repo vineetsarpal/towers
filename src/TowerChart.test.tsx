@@ -411,3 +411,11 @@ it('remeasures after a font loads at the same plot width and removes the listene
     else Reflect.deleteProperty(document, 'fonts')
   }
 })
+
+it('leaves out the caption box when none of the name fits, but keeps its text', () => {
+  const observer = stubMeasurement()
+  const { container } = render(<TowerChart tower={narrow} />)
+  observer.resize(17)
+  expect(container.querySelector('.rt-caption')).toBeNull()
+  expect(screen.getByText('Working XL, 200 xs 100 xs 50 per claim').className).toBe('rt-sr-only')
+})

@@ -1,14 +1,18 @@
 export type Measure = (text: string, face: 'name' | 'figure' | 'caption') => number
 
+// These sizes mirror the line heights and padding in styles.css.
 const LINE = 15
 const DOUBLE_CAPTION = 30
+/** Blank space above the letters of a line, which a caption may cover. */
+const LEADING = 3
+/** The fewest letters worth drawing before an ellipsis. */
+const MIN_LETTERS = 3
 
 type Layout = {
   lines: string[]
   nameLines: number
   sideways: boolean
   paddingTop: number
-  paddingBottom?: number
 }
 
 function wrap(name: string, fits: (line: string) => boolean, limit: number) {
@@ -22,17 +26,26 @@ function wrap(name: string, fits: (line: string) => boolean, limit: number) {
   return lines
 }
 
-function shorten(name: string, fits: (line: string) => boolean, minimum: number) {
+/** The first letters of a name, without part of a word that holds a digit: 10M must not become 1…. */
+function start(name: string, length: number) {
+  const prefix = Array.from(name).slice(0, length).join('')
+  const wordStart = prefix.lastIndexOf(' ') + 1
+  const word = name.slice(wordStart).split(' ')[0]
+  const whole = prefix.length >= wordStart + word.length
+  return (whole || !/\d/.test(word) ? prefix : prefix.slice(0, wordStart)).trimEnd()
+}
+
+function shorten(name: string, fits: (line: string) => boolean) {
   if (fits(name)) return name
   const letters = Array.from(name)
-  let lo = minimum
+  let lo = MIN_LETTERS
   let hi = letters.length - 1
   let best = ''
   while (lo <= hi) {
     const mid = Math.floor((lo + hi) / 2)
-    const prefix = letters.slice(0, mid).join('').trimEnd()
+    const prefix = start(name, mid)
     if (fits(prefix + '…')) {
-      if (Array.from(prefix).length >= minimum) best = prefix + '…'
+      if (Array.from(prefix).length >= MIN_LETTERS) best = prefix + '…'
       lo = mid + 1
     } else hi = mid - 1
   }
@@ -48,7 +61,7 @@ export function fitCaption(text: string, name: string, width: number, height: nu
     const lines = wrap(name, fits, 2)
     if (lines) return lines.join('\n')
   }
-  return shorten(name, fits, 1)
+  return shorten(name, fits)
 }
 
 export function originalLines(labels: string[], height: number, captioned: boolean) {
@@ -59,22 +72,24 @@ export function originalLines(labels: string[], height: number, captioned: boole
 type Box = {
   width: number
   height: number
+  /** The block's Layer has a caption. */
+  captioned: boolean
+  /** Height of the caption over this block, or 0 if it stops short of the block. */
   captionHeight: number
   retention: boolean
-  // Loss flag coordinates relative to the top left of this block.
-  flag?: { left: number; top: number; bottom: number }
 }
 
 const empty: Layout = { lines: [], nameLines: 0, sideways: false, paddingTop: 0 }
 
 export function fitBlock(labels: string[], box: Box, measure: Measure, nominalHeight = box.height): Layout {
-  const { width, height, captionHeight, retention, flag } = box
-  const available = height - captionHeight
+  const { width, height, captioned, captionHeight, retention } = box
+  const covered = captionHeight && captionHeight - LEADING
+  const available = height - covered
   // Keep the existing row cutoffs, calculated before subtracting plot borders.
-  const original = originalLines(labels, nominalHeight, captionHeight > 0)
+  const original = originalLines(labels, nominalHeight, captioned)
   if (!original.length || available < (captionHeight ? LINE : 12)) return empty
   const horizontal = width - 8
-  const sideways = available - 4
+  const sideways = height - captionHeight - 4
   const columns = Math.floor((width - 1) / LINE)
   const rows = Math.floor(available / LINE)
 
@@ -82,24 +97,9 @@ export function fitBlock(labels: string[], box: Box, measure: Measure, nominalHe
     const widest = () => Math.max(...lines.map((line, i) => measure(line, i < nameLines ? 'name' : 'figure')))
     const extent = turned ? widest() : lines.length * LINE
     // Preserve the original centre unless it would put text under the caption.
-    const paddingTop = captionHeight && extent + 2 * captionHeight > height ? captionHeight : 0
-    const result = { lines, nameLines, sideways: turned, paddingTop }
-    if (!flag) return result
-
-    // Only move text the loss flag would actually cover.
-    const top = (height + paddingTop - extent) / 2
-    if (flag.bottom <= top || flag.top >= top + extent) return result
-    const span = turned ? lines.length * LINE : widest()
-    if (flag.left >= (width + span) / 2) return result
-    const above = flag.top - captionHeight
-    const below = height - flag.bottom
-    if (Math.max(above, below) < LINE) return empty
-    if (above > below) {
-      const fit = fitBlock(labels, { width, height: flag.top, captionHeight, retention }, measure)
-      return { ...fit, paddingBottom: height - flag.top }
-    }
-    const fit = fitBlock(labels, { width, height: below, captionHeight: 0, retention }, measure)
-    return { ...fit, paddingTop: flag.bottom }
+    const clear = turned ? captionHeight : covered
+    const paddingTop = extent + 2 * clear > height ? clear : 0
+    return { lines, nameLines, sideways: turned, paddingTop }
   }
 
   if (original.every((line, i) => measure(line, i ? 'figure' : 'name') <= horizontal)) return draw(original)
@@ -126,10 +126,10 @@ export function fitBlock(labels: string[], box: Box, measure: Measure, nominalHe
     const capacity = turned ? columns : rows
     if (capacity < 1) return empty
     if (turned && capacity === 1 && figures[0]) {
-      const withShare = shorten(name, line => measure(line + ' ' + figures[0], 'name') <= space, 3)
+      const withShare = shorten(name, line => measure(line + ' ' + figures[0], 'name') <= space)
       if (withShare) return draw([withShare + ' ' + figures[0]], 1, true)
     }
-    const short = shorten(name, line => measure(line, 'name') <= space, 3)
+    const short = shorten(name, line => measure(line, 'name') <= space)
     if (!short) return empty
     const lines = [short]
     for (const figure of figures) {
