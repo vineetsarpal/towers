@@ -128,6 +128,10 @@ When Steps supply `byLine`, `layerViews` sums their amounts by reinsurer over th
 | `options.riskId` | `string` | required | The Risk whose Layers to show. |
 | `options.untilStep` | `number` | all steps | The last step to include, using the story's 1-based step number. |
 
+## Labels
+
+In narrow blocks, names can wrap or read from bottom to top. If space runs out, the chart shortens the name or leaves the block blank. Shares and other figures appear in full or are left out. A Layer caption drops its terms before wrapping or shortening the name. Hover over a block for the full text.
+
 ## Theme
 
 Set any of these on `:root` or on an element around the chart:
