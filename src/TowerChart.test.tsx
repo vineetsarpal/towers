@@ -1,5 +1,5 @@
-import { afterEach, expect, it } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { layerViews, TowerChart } from './index.js'
 import type { HorizontalBand, LayerView, RecoveryStory, StoryStep, Tower, VerticalBlock } from './index.js'
 
@@ -324,4 +324,90 @@ it('preserves markup with zero AAD, and omits the bucket with unmatched or absen
   const withoutRecovery = container.innerHTML
   rerender(<TowerChart tower={tower} recovery={[{ ...report, contractRef: 'Unmatched', aad: 250 }]} />)
   expect(container.innerHTML).toBe(withoutRecovery)
+})
+
+const narrow: Tower = {
+  ...tower,
+  bands: [band(0, 100, block({ reinsurer: 'Amber Re', share: 25 }))],
+}
+
+function stubMeasurement(letterWidth = () => 6) {
+  let width = 17
+  let resize: () => void
+  const disconnect = vi.fn()
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback }
+    observe() {}
+    disconnect = disconnect
+  })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, this.classList.contains('rt-ruler') ? width : this.textContent!.length * letterWidth(), 0)
+  })
+  return {
+    disconnect,
+    resize(next: number) {
+      width = next
+      act(() => resize())
+    },
+  }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('keeps the original lines and caption without measurement', () => {
+  const { container } = render(<TowerChart tower={narrow} />)
+  expect(screen.getByText('Amber Re').nextElementSibling?.textContent).toBe('25%')
+  expect(container.querySelector('.rt-caption')?.textContent).toBe('Working XL, 200 xs 100 xs 50 per claim')
+  expect(container.querySelector('.rt-sideways')).toBeNull()
+})
+
+it('refits in both directions without changing the button name', () => {
+  const observer = stubMeasurement()
+  const { unmount } = render(<TowerChart tower={narrow} onSelect={() => {}} />)
+  const button = () => screen.getByRole('button', { name: /Amber Re\s*25%/ })
+  expect(button().querySelector('.rt-sideways')?.textContent).toBe('Amber Re 25%')
+  expect(button().title).toContain('200 xs 100 xs 50 per claim')
+  observer.resize(400)
+  expect(button().querySelector('.rt-sideways')).toBeNull()
+  expect(button().title).toBe('Working XL\nAmber Re\n25%')
+  observer.resize(10)
+  expect(button().textContent).toBe('')
+  observer.resize(17)
+  expect(button().querySelector('.rt-sideways')).toBeTruthy()
+  unmount()
+  expect(observer.disconnect).toHaveBeenCalled()
+})
+
+it('keeps missing text available on a plain block without labelling a generic div', () => {
+  const observer = stubMeasurement()
+  const { container } = render(<TowerChart tower={narrow} />)
+  observer.resize(10)
+  const shape = container.querySelector('.rt-shape')!
+  expect(shape.hasAttribute('aria-label')).toBe(false)
+  expect(shape.querySelector('.rt-sr-only')?.textContent).toBe('Amber Re 25%')
+})
+
+it('remeasures after a font loads at the same plot width and removes the listener', () => {
+  const fonts = new EventTarget()
+  const remove = vi.spyOn(fonts, 'removeEventListener')
+  const original = Object.getOwnPropertyDescriptor(document, 'fonts')
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+  try {
+    let letterWidth = 6
+    const observer = stubMeasurement(() => letterWidth)
+    const { container, unmount } = render(<TowerChart tower={narrow} />)
+    observer.resize(56)
+    expect(container.querySelector('.rt-sideways')).toBeNull()
+    letterWidth = 10
+    act(() => { fonts.dispatchEvent(new Event('loadingdone')) })
+    expect(container.querySelector('.rt-sideways')).toBeTruthy()
+    unmount()
+    expect(remove).toHaveBeenCalledWith('loadingdone', expect.any(Function))
+  } finally {
+    if (original) Object.defineProperty(document, 'fonts', original)
+    else Reflect.deleteProperty(document, 'fonts')
+  }
 })

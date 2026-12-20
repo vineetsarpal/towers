@@ -1,10 +1,11 @@
-import { Fragment, useMemo } from 'react'
+import { Fragment, useCallback, useMemo } from 'react'
 import { recoveryLayerKey } from './recovery.js'
 import type { LayerView, Tower, VerticalBlock } from './types.js'
-import { assignFills, blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, towerShapes, towerTop } from './tower.js'
+import { assignFills, blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, layerTerms, towerShapes, towerTop } from './tower.js'
 import type { Shape } from './tower.js'
+import { originalLines } from './labels.js'
+import { useLabels } from './useLabels.js'
 
-const LINE = 15
 /** Where the highest finite limit sits when unlimited layers need room to run past it. */
 const OPEN_TOP_AT = 0.9
 /** Display threshold for an exhausted annual limit. */
@@ -226,7 +227,7 @@ export default function TowerChart({
   )
 
   /** Amount → height up the plot, 0 to 1. */
-  const y = (amount: number | null): number => {
+  const y = useCallback((amount: number | null): number => {
     if (amount === null) return 1
     if (amount > top && openRecoveryTop > top) {
       return finiteTop + (1 - finiteTop) * (Math.min(amount, openRecoveryTop) - top) / (openRecoveryTop - top)
@@ -239,7 +240,7 @@ export default function TowerChart({
     const lower = limits[i - 1]
     const within = (amount - lower) / (limits[i] - lower)
     return ((i - 1 + within) / (limits.length - 1)) * finiteTop
-  }
+  }, [finiteTop, limits, openRecoveryTop, scale, top])
 
   // Axis labels at the attachment points, skipping any that would collide.
   const ticks: { amount: number; at: number }[] = []
@@ -251,6 +252,7 @@ export default function TowerChart({
 
   const lossTop = top || openRecoveryTop
   const lossAt = loss !== null && lossTop > 0 ? y(Math.min(loss, lossTop)) : null
+  const { plot, labels: fitted, under } = useLabels(shapes, captions, y, HEIGHT, loss)
 
   return (
     <div className="rt-chart">
@@ -263,30 +265,44 @@ export default function TowerChart({
         {hasOpenTop && <span className="rt-tick rt-tick-open">no limit</span>}
       </div>
 
-      <div className="rt-plot" style={{ height: HEIGHT }} onClick={onSelect && (() => onSelect(null))}>
+      <div ref={plot} className="rt-plot" style={{ height: HEIGHT }} onClick={onSelect && (() => onSelect(null))}>
         {shapes.map((shape) => {
           const { block } = shape
           const bottom = y(shape.from)
           const height = y(shape.to) - bottom
           const key = layerKey(block)
           const view = recoveryFor(block)
-          const captionKey = view ? recoveryLayerKey(view) : key
-          // A block under its layer's caption leaves room for it.
-          const captioned = captions.some((c) => c.key === captionKey && c.x0 < shape.x1 && c.x1 > shape.x0)
-          const room = height * HEIGHT - 4 - (captioned ? 2 * LINE : 0)
+          const caption = under.get(shape)
           const labels = blockLines(block)
-          const lines = labels.slice(0, Math.max(1, Math.floor(room / LINE)))
+          const fit = fitted?.blocks.get(shape)
+          const lines = fit?.lines ?? originalLines(labels, height * HEIGHT, Boolean(caption))
+          const heading = caption && fitted?.headings.get(caption)
+          const missingTerms = heading !== undefined && heading !== caption?.text ? layerTerms(block) : null
           const style = {
+            paddingTop: fit?.paddingTop || undefined,
+            paddingBottom: fit?.paddingBottom,
             left: `${shape.x0 * 100}%`,
             width: `${(shape.x1 - shape.x0) * 100}%`,
             bottom: `${bottom * 100}%`,
             height: `${height * 100}%`,
           }
-          const text = height * HEIGHT >= 13 ? lines.map((line, i) => <span key={i}>{line}</span>) : null
-          const openTop = shape.to === null ? ' is-open-top' : ''
+          const missing = lines.join(' ') !== labels.join(' ')
           const layerCedant = isLayerCedant(block)
-
-          if (block.isRetention && !layerCedant) {
+          const filler = block.isRetention && !layerCedant
+          const hideDrawn = missing && (filler || !onSelect)
+          const drawn = lines.map((line, i) => (
+            <span key={i} aria-hidden={hideDrawn || undefined} className={fit && i < fit.nameLines ? 'rt-name' : undefined}>
+              {line}
+            </span>
+          ))
+          const text = (
+            <>
+              {fit?.sideways ? <span className="rt-sideways">{drawn}</span> : drawn}
+              {hideDrawn && <span className="rt-sr-only">{labels.join(' ')}</span>}
+            </>
+          )
+          const openTop = shape.to === null ? ' is-open-top' : ''
+          if (filler) {
             return (
               <div key={shape.id} className={`rt-shape is-retention${openTop}`} style={style} title={labels[0]}>
                 {text}
@@ -300,7 +316,7 @@ export default function TowerChart({
           const layer = {
             className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}${cover?.limit?.exhausted ? ' rt-exhausted' : ''}`,
             style: layerCedant ? style : { ...style, backgroundColor: ownFills.get(block.colorKey) },
-            title: [block.layerName, ...labels, summary, lineSummary].filter((v, i, all) => v !== undefined && all.indexOf(v) === i).join('\n'),
+            title: [block.layerName, ...labels, missingTerms ?? undefined, summary, lineSummary].filter((v, i, all) => v !== undefined && all.indexOf(v) === i).join('\n'),
           }
           const overlay = view && summary && <RecoveryOverlay shape={shape} view={view} y={y} label={summary} />
           if (!onSelect) {
@@ -311,12 +327,13 @@ export default function TowerChart({
               </div>
             )
           }
+          const accessibleName = layerCedant ? `${block.layerName ?? key}, ${labels[0]}` : missing ? labels.join(' ') : undefined
           return (
             <button
               key={shape.id}
               type="button"
               {...layer}
-              aria-label={view ? layer.title : layerCedant ? `${block.layerName ?? key}, ${labels[0]}` : undefined}
+              aria-label={view ? layer.title : accessibleName}
               aria-pressed={selectedKey === key}
               onClick={(e) => {
                 e.stopPropagation()
@@ -330,6 +347,7 @@ export default function TowerChart({
         })}
 
         {captions.map((c) => {
+          const heading = fitted?.headings.get(c) ?? c.text
           const at = y(c.to)
           const markInside = lossAt !== null && lossAt >= at && (lossAt - at) * HEIGHT < 18
           const width = `${(c.x1 - c.x0) * 100}%`
@@ -358,7 +376,15 @@ export default function TowerChart({
                   </span>
                   <span className="rt-caption-label">{c.text}</span>
                 </>
-              ) : <>{badge}{c.text}</>}
+              ) : <>
+                {badge}
+                {heading === c.text ? c.text : (
+                  <>
+                    <span aria-hidden className="rt-heading">{heading}</span>
+                    <span className="rt-sr-only">{c.text}</span>
+                  </>
+                )}
+              </>}
             </span>
           )
           const marker = aboveLimit > 0 && (
