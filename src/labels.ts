@@ -93,7 +93,8 @@ export function fitBlock(labels: string[], box: Box, measure: Measure, nominalHe
   if (!original.length || available < (captionHeight ? LINE : 12)) return empty
   const horizontal = width - GAP - 6
   const sideways = nominalHeight - captionHeight - 4
-  const columns = Math.floor((width - GAP) / LINE)
+  // The blank space beside a sideways line's letters may reach 1px into the gap.
+  const columns = Math.floor((width - 1) / LINE)
   const rows = Math.floor(available / LINE)
 
   function draw(lines: string[], nameLines = 1, turned = false): Layout {
