@@ -24,11 +24,11 @@ it('wraps at spaces on at most three lines and keeps the figures below', () => {
 
 it('turns one line, then two, then drops the share if there is only one column', () => {
   expect(fit(17, 76)).toMatchObject({ sideways: true, lines: ['Amber Re 25%'] })
-  expect(fit(31, 75)).toMatchObject({ sideways: true, lines: ['Amber Re', '25%'] })
-  expect(fit(30, 75).lines).toEqual(['Amber Re'])
-  expect(fit(15, 100).lines).toEqual([])
-  expect(fit(31, 52).lines).toEqual(['Amber Re', '25%'])
-  expect(fit(31, 51).lines).toEqual(['Amber…', '25%'])
+  expect(fit(32, 75)).toMatchObject({ sideways: true, lines: ['Amber Re', '25%'] })
+  expect(fit(31, 75).lines).toEqual(['Amber Re'])
+  expect(fit(16, 100).lines).toEqual([])
+  expect(fit(32, 52).lines).toEqual(['Amber Re', '25%'])
+  expect(fit(32, 51).lines).toEqual(['Amber…', '25%'])
 })
 
 it('uses the longer prefix and leaves out fragments shorter than three letters', () => {

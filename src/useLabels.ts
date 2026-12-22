@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Measure } from './labels.js'
-import { captionHeight, fitBlock, fitCaption } from './labels.js'
+import { GAP, LINE, captionHeight, fitBlock, fitCaption } from './labels.js'
 import { blockLines, layerKey } from './tower.js'
 import type { Caption, Shape } from './tower.js'
 import { recoveryLayerKey } from './recovery.js'
@@ -29,30 +29,39 @@ type Scale = (amount: number | null) => number
 function layout(shapes: Shape[], groups: ReturnType<typeof groupCaptions>, y: Scale, height: number,
   width: number, plotHeight: number, measure: Measure) {
   const blockHeight = (shape: Shape) => (y(shape.to) - y(shape.from)) * height
-  const blocks = new Map<Shape, ReturnType<typeof fitBlock>>()
+  const blocks = new Map<Shape, ReturnType<typeof fitBlock> & { textTop: number; textBottom: number; noteFits: boolean }>()
+  const tight = new Set<Caption>()
   const headings = new Map<Caption, string>()
   const reach = new Map<Caption, number>()
   for (const [c, members] of groups.members) {
     const name = members[0]?.block.layerName ?? c.key
-    const heading = c.recovery ? c.text : fitCaption(c.text, name, (c.x1 - c.x0) * width,
-      Math.min(...members.map(blockHeight)), measure)
+    const shortest = Math.min(...members.map(blockHeight))
+    if (shortest < 18) tight.add(c)
+    const heading = c.recovery ? c.text : fitCaption(c.text, name, (c.x1 - c.x0) * width, shortest, measure)
     headings.set(c, heading)
-    const drawn = Math.max(...heading.split('\n').map(line => measure(line, 'caption'))) + 10
+    const drawn = Math.max(...heading.split('\n').map(line => measure(line, 'caption'))) + 7
     reach.set(c, c.x0 * width + drawn + (c.recovery ? STATUS_WIDTH : 0))
   }
   for (const s of shapes) {
     const c = groups.under.get(s)
     const reserved = c && reach.get(c)! > s.x0 * width ? captionHeight(headings.get(c)!) : 0
-    const border = s.to === null ? 1 : 0
-    blocks.set(s, fitBlock(blockLines(s.block), {
-      width: (s.x1 - s.x0) * width,
-      height: (y(s.to) - y(s.from)) * plotHeight - border,
+    const blockWidth = (s.x1 - s.x0) * width
+    // Round to a CSS layout unit before testing exact line cutoffs.
+    const innerHeight = Math.round((y(s.to) - y(s.from)) * plotHeight * 64) / 64 - GAP
+    const fit = fitBlock(blockLines(s.block), {
+      width: blockWidth,
+      height: innerHeight,
       captioned: Boolean(c),
       captionHeight: reserved,
       retention: s.block.isRetention,
-    }, measure, blockHeight(s)))
+    }, measure, blockHeight(s))
+    const extent = fit.sideways
+      ? Math.max(...fit.lines.map((line, i) => measure(line, i < fit.nameLines ? 'name' : 'figure')))
+      : fit.lines.length * LINE
+    const textTop = extent ? (innerHeight + fit.paddingTop - extent) / 2 : innerHeight
+    blocks.set(s, { ...fit, textTop, textBottom: textTop + extent, noteFits: blockWidth - GAP >= measure('limit used up', 'caption') + 8 })
   }
-  return { blocks, headings }
+  return { blocks, headings, tight }
 }
 
 export function useLabels(shapes: Shape[], captions: Caption[], y: Scale, height: number) {

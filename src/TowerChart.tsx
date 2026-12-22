@@ -1,9 +1,11 @@
 import { Fragment, useCallback, useMemo } from 'react'
+import { themeAttributes, contractFills, overrideLabel } from './theme.js'
+import type { ThemeProps } from './theme.js'
 import { recoveryLayerKey } from './recovery.js'
 import type { LayerView, Tower, VerticalBlock } from './types.js'
-import { assignFills, blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, layerTerms, towerShapes, towerTop } from './tower.js'
+import { blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, layerTerms, towerShapes, towerTop } from './tower.js'
 import type { Shape } from './tower.js'
-import { originalLines } from './labels.js'
+import { GAP, LINE, originalLines } from './labels.js'
 import { useLabels } from './useLabels.js'
 
 /** Where the highest finite limit sits when unlimited layers need room to run past it. */
@@ -13,7 +15,7 @@ const EXHAUSTED_EPSILON = 1e-9
 
 export type ScaleMode = 'amount' | 'even'
 
-export type TowerChartProps = {
+export type TowerChartProps = ThemeProps & {
   tower: Tower
   /** Fill per colour key. Pass one map to several charts so they share colours. */
   fills?: Map<string, string>
@@ -148,7 +150,9 @@ function AadBucket({ aad, used, label }: AadState) {
   )
 }
 
-function RecoveryOverlay({ shape, view, y, label }: {
+function RecoveryOverlay({ shape, view, y, label, fit, pixels }: {
+  fit: { textTop: number; textBottom: number; noteFits: boolean } | undefined
+  pixels: number
   shape: Shape
   view: LayerView
   y: (amount: number | null) => number
@@ -171,10 +175,14 @@ function RecoveryOverlay({ shape, view, y, label }: {
   const input = percent(view.input)
 
   return (
-    <span className="rt-recovery-overlay">
+    <span className={xol ? 'rt-recovery-overlay' : 'rt-recovery-overlay rt-recovery-proportional'}>
       {parts.map(({ name, from, to, text }) => {
         const start = percent(from)
         const size = percent(to) - start
+        // The note sits at the bottom of the blocked area. Its accessible summary stays.
+        const edge = (1 - start / 100) * pixels
+        const room = !fit || (fit.noteFits && size * pixels / 100 >= 14 &&
+          (edge <= fit.textTop || edge - 14 >= fit.textBottom))
         return size > 0 && (
           <span
             key={name}
@@ -183,7 +191,7 @@ function RecoveryOverlay({ shape, view, y, label }: {
             role="img"
             aria-label={label}
           >
-            {text}
+            {room && text}
           </span>
         )
       })}
@@ -192,7 +200,14 @@ function RecoveryOverlay({ shape, view, y, label }: {
   )
 }
 
-export default function TowerChart({
+export default function TowerChart(props: TowerChartProps) {
+  return <Chart {...props} />
+}
+
+export function Chart({
+  theme,
+  mode,
+  sharedFills,
   tower,
   fills,
   selectedKey = null,
@@ -201,7 +216,8 @@ export default function TowerChart({
   recovery,
   scale = 'amount',
   height: HEIGHT = 420,
-}: TowerChartProps) {
+}: TowerChartProps & { sharedFills?: ReturnType<typeof contractFills> }) {
+  const attrs = themeAttributes({ theme, mode })
   const shapes = useMemo(() => towerShapes(tower), [tower])
   const recoveryFor = useMemo(() => {
     const byLayer = new Map(recovery?.map((view) => [recoveryLayerKey(view), view]))
@@ -209,7 +225,7 @@ export default function TowerChart({
       block.isRetention && !isLayerCedant(block) ? undefined : byLayer.get(recoveryLayerKey(block))
   }, [recovery])
   const captions = useMemo(() => layerCaptions(shapes, recoveryFor), [shapes, recoveryFor])
-  const ownFills = useMemo(() => fills ?? assignFills([tower]), [fills, tower])
+  const ownFills = useMemo(() => fills ?? sharedFills ?? contractFills([tower]), [fills, sharedFills, tower])
   const top = towerTop(tower)
   const hasOpenTop = tower.unlimitedBands.length > 0
   const finiteTop = top === 0 ? 0 : hasOpenTop ? OPEN_TOP_AT : 1
@@ -255,7 +271,7 @@ export default function TowerChart({
   const { plot, labels: fitted, under } = useLabels(shapes, captions, y, HEIGHT)
 
   return (
-    <div className="rt-chart">
+    <div className="rt-chart" {...attrs}>
       <div className="rt-axis" style={{ height: HEIGHT }} aria-hidden>
         {ticks.map((t) => (
           <span key={t.amount} className="rt-tick" style={{ bottom: `${t.at * 100}%` }}>
@@ -266,6 +282,9 @@ export default function TowerChart({
       </div>
 
       <div ref={plot} className="rt-plot" style={{ height: HEIGHT }} onClick={onSelect && (() => onSelect(null))}>
+        {ticks.map(t => (
+          <span key={t.amount} aria-hidden className="rt-gridline" style={{ bottom: `${t.at * 100}%` }} />
+        ))}
         {shapes.map((shape) => {
           const { block } = shape
           const bottom = y(shape.from)
@@ -278,7 +297,10 @@ export default function TowerChart({
           const lines = fit?.lines ?? originalLines(labels, height * HEIGHT, Boolean(caption))
           const heading = caption && fitted?.headings.get(caption)
           const missingTerms = heading !== undefined && heading !== caption?.text ? layerTerms(block) : null
+          const pixels = height * HEIGHT - GAP
+          const fade = fit?.textTop ?? (pixels - lines.length * LINE) / 2
           const style = {
+            '--_rt-fade': shape.to === null ? `${Math.max(0, fade)}px` : undefined,
             paddingTop: fit?.paddingTop || undefined,
             left: `${shape.x0 * 100}%`,
             width: `${(shape.x1 - shape.x0) * 100}%`,
@@ -312,12 +334,14 @@ export default function TowerChart({
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
           const cover = coverState(view, block.layerType === 'XOL')
           const { summary, lineSummary } = view ? recoveryLabel(view, cover) : {}
+          const fill = layerCedant ? undefined : ownFills.get(block.colorKey)
           const layer = {
+            'data-rt-label': typeof fill === 'string' ? overrideLabel(fill, attrs['data-rt-theme']) : undefined,
             className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}${cover?.limit?.exhausted ? ' rt-exhausted' : ''}`,
-            style: layerCedant ? style : { ...style, backgroundColor: ownFills.get(block.colorKey) },
+            style: { ...style, '--_rt-fill': typeof fill === 'number' ? `var(--_rt-fill-${fill + 1})` : fill },
             title: [block.layerName, ...labels, missingTerms ?? undefined, summary, lineSummary].filter((v, i, all) => v !== undefined && all.indexOf(v) === i).join('\n'),
           }
-          const overlay = view && summary && <RecoveryOverlay shape={shape} view={view} y={y} label={summary} />
+          const overlay = view && summary && <RecoveryOverlay shape={shape} view={view} y={y} label={summary} pixels={pixels} fit={fit} />
           if (!onSelect) {
             return (
               <div key={shape.id} {...layer}>
@@ -350,6 +374,8 @@ export default function TowerChart({
           const at = y(c.to)
           const markInside = lossAt !== null && lossAt >= at && (lossAt - at) * HEIGHT < 18
           const width = `${(c.x1 - c.x0) * 100}%`
+          const tight = fitted?.tight.has(c) ? ' rt-caption-tight' : ''
+          const captionWidth = `calc(${width} - 6px)`
           const bottom = `${at * 100}%`
           const left = `${c.x0 * 100}%`
           const right = `${(1 - c.x1) * 100}%`
@@ -364,7 +390,7 @@ export default function TowerChart({
           )
           // Too narrow for any of the name: leave out the box, but keep the text for screen readers.
           const caption = heading === '' ? <span className="rt-sr-only">{c.text}</span> : (
-            <span className={cover ? 'rt-caption rt-caption-status-row' : 'rt-caption'} style={shareRow ? undefined : { maxWidth: width, bottom, left }}>
+            <span className={'rt-caption' + (cover ? ' rt-caption-status-row' : '') + tight} style={shareRow ? undefined : { maxWidth: captionWidth, bottom, left }}>
               {cover ? (
                 <>
                   <span className="rt-caption-status">
@@ -396,7 +422,7 @@ export default function TowerChart({
             </span>
           )
           if (shareRow) return (
-            <span key={c.key} className="rt-caption-row" style={{ width, bottom, left }}>
+            <span key={c.key} className={'rt-caption-row' + tight} style={{ width: captionWidth, bottom, left }}>
               {caption}
               {marker}
             </span>

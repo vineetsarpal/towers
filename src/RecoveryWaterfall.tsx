@@ -1,7 +1,9 @@
+import { themeAttributes } from './theme.js'
+import type { ThemeProps } from './theme.js'
 import { formatAmount } from './tower.js'
 import type { StoryEvent, StoryStage } from './types.js'
 
-export type RecoveryWaterfallProps = {
+export type RecoveryWaterfallProps = ThemeProps & {
   event: StoryEvent
   stages: StoryStage[]
   currency?: string
@@ -9,7 +11,7 @@ export type RecoveryWaterfallProps = {
   height?: number
 }
 
-export default function RecoveryWaterfall({ event, stages, currency, height }: RecoveryWaterfallProps) {
+export default function RecoveryWaterfall({ event, stages, currency, height, theme, mode }: RecoveryWaterfallProps) {
   const labels = new Map(stages.map(({ inuringStage, label }) => [inuringStage, label]))
   const { netRetained } = event
   const isReinsurer = netRetained === null
@@ -31,7 +33,7 @@ export default function RecoveryWaterfall({ event, stages, currency, height }: R
   const percent = (amount: number) => span === 0 ? 0 : amount / span * 100
 
   return (
-    <ol className="rt-waterfall" style={{ height }} role="list" aria-label={isReinsurer ? 'Our share by stage' : 'Recovery waterfall'}>
+    <ol {...themeAttributes({ theme, mode })} className="rt-waterfall" style={{ height }} role="list" aria-label={isReinsurer ? 'Our share by stage' : 'Recovery waterfall'}>
       {bars.map(({ key, label, from, to, amount }) => (
         <li key={key} className={typeof key === 'number' ? 'rt-waterfall-stage' : 'rt-waterfall-total'}>
           <span>{label}</span>

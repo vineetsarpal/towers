@@ -1,8 +1,10 @@
 export type Measure = (text: string, face: 'name' | 'figure' | 'caption') => number
 
 // These sizes mirror the line heights and padding in styles.css.
-const LINE = 15
-const DOUBLE_CAPTION = 30
+export const LINE = 15
+export const GAP = 2
+const CAPTION = 2 + 14
+const DOUBLE_CAPTION = CAPTION + 14
 /** Blank space above the letters of a line, which a caption may cover. */
 const LEADING = 3
 /** The fewest letters worth drawing before an ellipsis. */
@@ -53,6 +55,7 @@ function shorten(name: string, fits: (line: string) => boolean) {
 }
 
 export function fitCaption(text: string, name: string, width: number, height: number, measure: Measure) {
+  // Three pixels of inset and two of padding on each side.
   const fits = (line: string) => measure(line, 'caption') <= width - 10
   if (fits(text)) return text
   if (fits(name)) return name
@@ -85,12 +88,12 @@ export function fitBlock(labels: string[], box: Box, measure: Measure, nominalHe
   const { width, height, captioned, captionHeight, retention } = box
   const covered = captionHeight && captionHeight - LEADING
   const available = height - covered
-  // Keep the existing row cutoffs, calculated before subtracting plot borders.
+  // Keep the existing row cutoffs, calculated before subtracting the transparent border.
   const original = originalLines(labels, nominalHeight, captioned)
   if (!original.length || available < (captionHeight ? LINE : 12)) return empty
-  const horizontal = width - 8
-  const sideways = height - captionHeight - 4
-  const columns = Math.floor((width - 1) / LINE)
+  const horizontal = width - GAP - 6
+  const sideways = nominalHeight - captionHeight - 4
+  const columns = Math.floor((width - GAP) / LINE)
   const rows = Math.floor(available / LINE)
 
   function draw(lines: string[], nameLines = 1, turned = false): Layout {
@@ -146,4 +149,4 @@ export function fitBlock(labels: string[], box: Box, measure: Measure, nominalHe
     (shown(up) === shown(across) && up.lines.length > across.lines.length) ? up : across
 }
 
-export const captionHeight = (text: string) => text.includes('\n') ? DOUBLE_CAPTION : text ? 16 : 0
+export const captionHeight = (text: string) => text.includes('\n') ? DOUBLE_CAPTION : text ? CAPTION : 0

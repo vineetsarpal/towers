@@ -1,3 +1,5 @@
+import { contractFills, palettes, validTheme } from './theme.js'
+import type { ThemeProps } from './theme.js'
 import { recoveryLayerKey } from './recovery.js'
 import type { LayerTerms, LayerView, Tower, VerticalBlock } from './types.js'
 
@@ -185,22 +187,9 @@ export const towerTop = (tower: Tower) => Math.max(0, ...tower.bands.map((b) => 
 
 // ─── Colour ───────────────────────────────────────────────────────────────────
 
-/** Soft fills that keep dark text readable; neighbours in the list contrast. */
-const FILLS = [
-  '#cfe0f5', '#f3cfe8', '#c6ecc9', '#fbdcc4', '#fbf3b4',
-  '#cdeaea', '#ddd3f3', '#f6cfd0', '#dfeebc', '#d4dcec',
-]
-
-/** Gives each colour key a fill, in the order the keys first appear. */
-export function assignFills(towers: Tower[]): Map<string, string> {
-  const fills = new Map<string, string>()
-  for (const tower of towers) {
-    for (const band of [...tower.unlimitedBands, ...tower.bands]) {
-      for (const block of band.verticalBlocks) {
-        if (block.isRetention || fills.has(block.colorKey)) continue
-        fills.set(block.colorKey, block.colorOverride ?? FILLS[fills.size % FILLS.length])
-      }
-    }
-  }
-  return fills
+/** Returns fixed hex fills unless a Contract supplies its own colour. Auto uses light. */
+export function assignFills(towers: Tower[], options: ThemeProps = {}): Map<string, string> {
+  const palette = palettes[validTheme(options.theme)][options.mode === 'dark' ? 'dark' : 'light']
+  return new Map(Array.from(contractFills(towers), ([key, fill]) =>
+    [key, typeof fill === 'number' ? palette[fill] : fill]))
 }

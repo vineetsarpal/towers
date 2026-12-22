@@ -419,3 +419,41 @@ it('leaves out the caption box when none of the name fits, but keeps its text', 
   expect(container.querySelector('.rt-caption')).toBeNull()
   expect(screen.getByText('Working XL, 200 xs 100 xs 50 per claim').className).toBe('rt-sr-only')
 })
+
+it('aligns grid lines with finite ticks and ends the open fade before the name', () => {
+  const observer = stubMeasurement()
+  const open: Tower = {
+    ...tower,
+    unlimitedBands: [{
+      ...band(400, 500, block({ layerRef: 'Sky', layerName: 'Sky', reinsurer: 'Cloud Re', upperLimit: null })),
+      hyTo: null, isUnlimited: true,
+    }],
+  }
+  const { container } = render(<TowerChart tower={open} height={300} selectedKey="Sky" />)
+  observer.resize(400)
+  const bottoms = (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)].map(el => el.style.bottom)
+  expect(bottoms('.rt-gridline')).toEqual(bottoms('.rt-tick:not(.rt-tick-open)'))
+  expect(screen.getByText('no limit')).toBeTruthy()
+  const shape = screen.getByText('Cloud Re').closest<HTMLElement>('.is-open-top.is-selected')!
+  expect(shape.style.getPropertyValue('--_rt-fade')).toBe('13px')
+})
+
+it('keeps the accessible recovery summary when a label needs the blocked area', () => {
+  const observer = stubMeasurement()
+  const { container } = render(<TowerChart tower={tower} recovery={[{
+    ...report, paid: 50, blockedByLimit: 100, aggregateLimit: 300,
+  }]} />)
+  observer.resize(400)
+  const blocked = container.querySelector('.rt-recovery-blocked')!
+  expect(blocked.textContent).toBe('')
+  expect(blocked.getAttribute('aria-label')).toContain('Exhausted. 50 paid of 350 seen.')
+})
+
+it('marks only proportional recovery shading to fade at an open top', () => {
+  const share = block({ contractRef: 'Birch QS', layerRef: 'Q1', layerName: 'Quota share', layerType: 'QSR', upperLimit: null })
+  const open: Tower = { ...tower, unlimitedBands: [{ ...band(400, 500, share), hyTo: null, isUnlimited: true }] }
+  render(<TowerChart tower={open} recovery={[report, { ...report, contractRef: 'Birch QS', layerRef: 'Q1' }]} />)
+  const overlay = (name: RegExp) => screen.getByTitle(name).querySelector('.rt-recovery-overlay')!.className
+  expect(overlay(/^Quota share/)).toContain('rt-recovery-proportional')
+  expect(overlay(/^Working XL/)).not.toContain('rt-recovery-proportional')
+})

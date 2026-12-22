@@ -13,5 +13,5 @@ export default defineConfig({
       output: { banner: "'use client';" },
     },
   },
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', css: true },
 })
