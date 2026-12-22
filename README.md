@@ -31,6 +31,8 @@ Draws every tower in a response, one section per risk, with a key underneath.
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
+| `theme` | `TowerTheme` | `'harbour'` | Colour palette. See [Theme](#theme). |
+| `mode` | `TowerMode` | `'light'` | `'light'`, `'dark'` or `'auto'`. |
 | `data` | `TowersResponse` | required | The towers response. |
 | `riskId` | `string` | all risks | Draw only this risk. |
 | `selectedKey` | `string \| null` | own state | The highlighted layer. Pass it to control selection yourself. |
@@ -49,6 +51,8 @@ One tower, with no surrounding layout, for when you build the page yourself.
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
+| `theme` | `TowerTheme` | `'harbour'` | Colour palette. See [Theme](#theme). |
+| `mode` | `TowerMode` | `'light'` | `'light'`, `'dark'` or `'auto'`. |
 | `tower` | `Tower` | required | The tower to draw. |
 | `fills` | `Map<string, string>` | colours for this tower | Share a map from `assignFills(towers)` to keep colours consistent across charts. |
 | `selectedKey` | `string \| null` | `null` | The highlighted layer. |
@@ -78,6 +82,8 @@ Layer tooltips list amounts by reinsurer when the recovery view includes a Line 
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
+| `theme` | `TowerTheme` | `'harbour'` | Colour palette. See [Theme](#theme). |
+| `mode` | `TowerMode` | `'light'` | `'light'`, `'dark'` or `'auto'`. |
 | `event` | `StoryEvent` | required | The Event to draw, from `story.events`. |
 | `stages` | `StoryStage[]` | required | The stage labels, from `story.stages`. |
 | `currency` | `string` | | Appends the currency to each amount. |
@@ -93,6 +99,8 @@ Import `stepCaption(step, story)` to display the same plain-language Estimate el
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
+| `theme` | `TowerTheme` | `'harbour'` | Colour palette. See [Theme](#theme). |
+| `mode` | `TowerMode` | `'light'` | `'light'`, `'dark'` or `'auto'`. |
 | `data` | `TowersResponse` | required | The towers response. |
 | `story` | `RecoveryStory` | required | The Claim story with the Events to display. |
 | `riskId` | `string` | all risks | Draw only this risk in the towers. |
@@ -134,38 +142,50 @@ In narrow blocks, names can wrap or read from bottom to top. If space runs out, 
 
 ## Theme
 
-Set any of these on `:root` or on an element around the chart:
+All four components use Harbour in light mode by default. A Claim story passes its settings to the towers and waterfall.
 
-```css
-:root {
-  --rt-font: inherit;
-  --rt-ink: #162033;
-  --rt-ink-soft: #56627a;
-  --rt-surface: #ffffff;
-  --rt-rule: #e8ebf0;
-  --rt-retention: #d5d9df;
-  --rt-loss: #b3261e;
-  --rt-paid: rgba(22, 32, 51, 0.24);
-  --rt-unpaid-hatch: rgba(22, 32, 51, 0.32);
-  --rt-input-line: var(--rt-ink);
-  --rt-gauge-track: #d5d9df;
-  --rt-gauge-fill: var(--rt-ink);
-  --rt-dot-fill: var(--rt-ink);
-  --rt-dot-ring: var(--rt-ink-soft);
-  --rt-aad-fill: var(--rt-ink);
-  --rt-aad-ring: var(--rt-ink-soft);
-}
+```tsx
+<Towers data={response} theme="orchard" mode="auto" />
 ```
 
-Layer colours come from the response: a block's `colorOverride` wins, otherwise each `colorKey` gets a fill from a built-in set.
+Import the types `TowerTheme` and `TowerMode` from `@vinsa/towers`. For a picker, use the readonly `TOWER_THEMES` list. It contains `'harbour'`, `'orchard'`, `'dusk'`, `'bold'` and `'classic'`, in that order. Bold uses white labels on strong colours. Classic light keeps the original ten pastels. Unknown settings fall back to the defaults.
 
-`--rt-paid` shades the paid fill and the waterfall's stage bars. `--rt-unpaid-hatch` colours the hatching for amounts absorbed by the annual aggregate deductible or blocked by a limit. `--rt-input-line` colours the line for the amount the Layer saw.
+The components paint no background. Use `mode="dark"` on a dark page or card. With `mode="auto"`, CSS `light-dark()` follows the page's `color-scheme`. A page that declares no dark support stays light even on a dark device. Browsers without `light-dark()` also stay light.
 
-`--rt-gauge-track` and `--rt-gauge-fill` colour the annual limit gauge. Exhausted Layers use `--rt-surface` to soften the Layer fill.
+### Contract colours
 
-`--rt-dot-fill` colours filled reinstatement dots. `--rt-dot-ring` colours the outline of hollow dots.
+Each new `colorKey` takes the next fill. Towers in a Risk share the same colours. A Contract's `colorOverride` replaces its fill and still takes its place in the order.
 
-`--rt-aad-fill` and `--rt-aad-ring` colour the fill and outline of the annual aggregate deductible bucket.
+For separate charts, pass the same `fills` map to each `TowerChart`. A supplied map takes precedence over the response and theme. A missing key leaves the block unfilled.
+
+```tsx
+const fills = assignFills(risk.towers, { theme: 'dusk', mode: 'dark' })
+```
+
+`assignFills(towers, options?)` returns a map of hex colours and preserves any overrides. It defaults to Harbour light. A shared map has fixed colours and cannot follow `auto`. The helper returns light colours for `auto`. Omit `fills` to let a chart follow the page.
+
+On an opaque hex or RGB override, the chart chooses the more readable of the theme's light-mode ink and dark-mode label. Other colours keep the usual label. Check contrast when you supply your own colours. Some fills can look alike with red-green colour blindness. Keep names and captions available.
+
+### CSS variables
+
+The theme supplies the defaults. Set any of these variables on `:root`, a parent or the component itself to override them.
+
+| Variables | What they change |
+| --- | --- |
+| `--rt-font` | Font family. Inherits by default. |
+| `--rt-ink` | Main text and selection ring. Block labels follow the ink except in Bold or when the chart picks text for an override. |
+| `--rt-ink-soft` | Secondary text and retention labels. |
+| `--rt-surface` | Caption background, status marks and exhausted Layer shading. |
+| `--rt-rule` | Grid lines and control borders. |
+| `--rt-retention`, `--rt-loss` | Retention fill and loss marker. |
+| `--rt-paid` | Paid shading and waterfall stage bars. The bars use the theme accent by default. |
+| `--rt-unpaid-hatch` | Hatching for amounts absorbed by the annual aggregate deductible or blocked by a limit. |
+| `--rt-input-line`, `--rt-quote-outline` | Layer input line and dashed quote edge. Both follow the ink. |
+| `--rt-gauge-track`, `--rt-gauge-fill` | Annual limit gauge track and fill. |
+| `--rt-dot-fill`, `--rt-dot-ring` | Filled reinstatement dots and hollow dot outlines. |
+| `--rt-aad-fill`, `--rt-aad-ring` | Annual aggregate deductible bucket fill and outline. |
+
+The gauge, dots and bucket use the accent for their fills. Both ring variables follow the soft ink.
 
 ## Documentation
 

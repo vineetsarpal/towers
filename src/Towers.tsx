@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
-import TowerChart, { statusClass } from './TowerChart.js'
+import { themeAttributes, contractFills } from './theme.js'
+import type { ThemeProps } from './theme.js'
+import { Chart, statusClass } from './TowerChart.js'
 import type { ScaleMode } from './TowerChart.js'
 import { layerViews } from './recovery.js'
-import { assignFills, isQuoteBlock, OTHER_REINSURERS } from './tower.js'
+import { isQuoteBlock, OTHER_REINSURERS } from './tower.js'
 import type { RecoveryStory, RiskTowers, TowersResponse } from './types.js'
 
-export type TowersProps = {
+export type TowersProps = ThemeProps & {
   /** The towers response as the backend returned it. */
   data: TowersResponse
   /** Show only this risk. By default every risk in the response is drawn. */
@@ -31,6 +33,8 @@ export type TowersProps = {
 const STATUSES = ['signed', 'firm order', 'quoted', 'indication']
 
 function RiskSection({
+  theme,
+  mode,
   risk,
   titled,
   selectedKey,
@@ -46,8 +50,8 @@ function RiskSection({
   titled: boolean
   selectedKey: string | null
   onSelect: (key: string | null) => void
-} & Pick<TowersProps, 'loss' | 'story' | 'untilStep' | 'scale' | 'height' | 'legend'>) {
-  const fills = useMemo(() => assignFills(risk.towers), [risk])
+} & ThemeProps & Pick<TowersProps, 'loss' | 'story' | 'untilStep' | 'scale' | 'height' | 'legend'>) {
+  const fills = useMemo(() => contractFills(risk.towers), [risk])
   const recovery = useMemo(() => story && layerViews(story, { riskId: risk.riskId, untilStep }), [story, risk.riskId, untilStep])
   const { statuses, quotes, hasOtherReinsurers } = useMemo(() => {
     const seen = new Set<string>()
@@ -77,9 +81,11 @@ function RiskSection({
           {risk.towers.map((tower) => (
             <figure key={tower.towerNo} className="rt-tower">
               <figcaption>{tower.towerName}</figcaption>
-              <TowerChart
+              <Chart
+                theme={theme}
+                mode={mode}
                 tower={tower}
-                fills={fills}
+                sharedFills={fills}
                 selectedKey={selectedKey}
                 onSelect={onSelect}
                 loss={loss}
@@ -117,7 +123,7 @@ export default function Towers({ data, riskId, selectedKey, onSelect, legend = t
   const risks = riskId === undefined ? data.risks : data.risks.filter((r) => r.riskId === riskId)
 
   return (
-    <div className={className ? `rt-towers ${className}` : 'rt-towers'}>
+    <div {...themeAttributes(chart)} className={className ? `rt-towers ${className}` : 'rt-towers'}>
       {risks.length === 0 && <p className="rt-empty">No towers to draw.</p>}
       {risks.map((risk) => (
         <RiskSection

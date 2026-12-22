@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { themeAttributes } from './theme.js'
+import type { ThemeProps } from './theme.js'
 import { stepCaption } from './caption.js'
 import RecoveryWaterfall from './RecoveryWaterfall.js'
 import Towers from './Towers.js'
@@ -6,7 +8,7 @@ import type { ScaleMode } from './TowerChart.js'
 import { formatAmount } from './tower.js'
 import type { RecoveryStory, StoryStep, TowersResponse } from './types.js'
 
-export type ClaimStoryProps = {
+export type ClaimStoryProps = ThemeProps & {
   /** The towers response as the backend returned it. */
   data: TowersResponse
   /** The Claim story from POST /recoveries with trace: true. */
@@ -52,6 +54,8 @@ function eventTimeline(story: RecoveryStory) {
 }
 
 export default function ClaimStory({
+  theme,
+  mode,
   data,
   story,
   riskId,
@@ -129,7 +133,7 @@ export default function ClaimStory({
   }
 
   const rootClass = className ? `rt-claim-story ${className}` : 'rt-claim-story'
-  if (!event) return <p className={rootClass}>No Events in this story.</p>
+  if (!event) return <p className={rootClass} {...themeAttributes({ theme, mode })}>No Events in this story.</p>
 
   const { steps, cutoff } = timeline[index]
   const stepIndex = selection?.stepIndex ?? steps.length - 1
@@ -141,7 +145,7 @@ export default function ClaimStory({
   }
 
   return (
-    <div className={rootClass}>
+    <div className={rootClass} {...themeAttributes({ theme, mode })}>
       <div className="rt-claim-story-events" role="group" aria-label="Events">
         {events.map(({ key, gross }, i) => (
           <button key={`${i}:${key}`} type="button" aria-current={i === index ? 'true' : undefined} onClick={() => navigate(i)}>
@@ -163,10 +167,10 @@ export default function ClaimStory({
         )}
       </div>
       {currentStep && <p className="rt-claim-story-caption" aria-live="polite">{stepCaption(currentStep, story)}</p>}
-      <Towers data={data} story={story} untilStep={selection && stepIndex < steps.length - 1 ? currentStep.step : cutoff} riskId={riskId} scale={scale} height={height} legend />
+      <Towers theme={theme} mode={mode} data={data} story={story} untilStep={selection && stepIndex < steps.length - 1 ? currentStep.step : cutoff} riskId={riskId} scale={scale} height={height} legend />
       <div>
         <p className="rt-claim-story-heading">{event.key}: recovery waterfall</p>
-        <RecoveryWaterfall event={event} stages={stages} currency={currency} />
+        <RecoveryWaterfall theme={theme} mode={mode} event={event} stages={stages} currency={currency} />
       </div>
     </div>
   )

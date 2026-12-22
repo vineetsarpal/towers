@@ -19,6 +19,7 @@ Use Node.js 24.
 - `<Towers />` takes a whole response and keeps its own selection state. `<TowerChart />` draws one tower and is fully controlled.
 - React is the only peer dependency, and the package has no runtime dependencies.
 - Plain CSS in `src/styles.css`, with `rt-` prefixed classes themed through `--rt-*` variables. No Tailwind or CSS-in-JS.
+- Theme values live in `src/styles.css`. Keep the hex fills and contrast candidates in `src/theme.ts` in sync.
 - Relative imports carry `.js` extensions.
 - The build adds a `'use client'` banner so the package works under server-component frameworks.
 - The README's props tables document the public API: update them in the same change as the props.
