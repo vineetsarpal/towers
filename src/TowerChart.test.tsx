@@ -448,3 +448,12 @@ it('keeps the accessible recovery summary when a label needs the blocked area', 
   expect(blocked.textContent).toBe('')
   expect(blocked.getAttribute('aria-label')).toContain('Exhausted. 50 paid of 350 seen.')
 })
+
+it('marks only proportional recovery shading to fade at an open top', () => {
+  const share = block({ contractRef: 'Birch QS', layerRef: 'Q1', layerName: 'Quota share', layerType: 'QSR', upperLimit: null })
+  const open: Tower = { ...tower, unlimitedBands: [{ ...band(400, 500, share), hyTo: null, isUnlimited: true }] }
+  render(<TowerChart tower={open} recovery={[report, { ...report, contractRef: 'Birch QS', layerRef: 'Q1' }]} />)
+  const overlay = (name: RegExp) => screen.getByTitle(name).querySelector('.rt-recovery-overlay')!.className
+  expect(overlay(/^Quota share/)).toContain('rt-recovery-proportional')
+  expect(overlay(/^Working XL/)).not.toContain('rt-recovery-proportional')
+})

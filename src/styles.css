@@ -348,7 +348,8 @@
 button.rt-shape { cursor: pointer; }
 button.rt-shape:hover::before { filter: contrast(0.8) saturate(1.25); }
 button.rt-shape:focus-visible {
-  z-index: 3;
+  /* Above a selected neighbour, below the captions that follow in the page. */
+  z-index: 2;
   outline: 2px dashed var(--rt-ink, var(--_rt-ink));
   outline-offset: 1px;
   opacity: 1;
@@ -388,7 +389,7 @@ button.rt-shape:focus-visible {
   font-size: 11px;
   font-weight: 600;
 }
-/* Only the background fades. Recovery shading and labels stay opaque. */
+/* Only this layer fades at an open top. Labels stay opaque. */
 .rt-shape::before {
   content: '';
   position: absolute;
@@ -399,7 +400,9 @@ button.rt-shape:focus-visible {
   background-image: var(--_rt-pattern, none);
   background-size: var(--_rt-pattern-size, auto);
 }
-.rt-shape.is-open-top::before {
+/* A proportional Layer's paid shade runs to the open top, so it fades with the fill. */
+.rt-shape.is-open-top::before,
+.is-open-top > .rt-recovery-proportional {
   mask-image: linear-gradient(transparent, currentColor min(56px, var(--_rt-fade), 90%));
 }
 .rt-shape.is-retention {
@@ -407,10 +410,13 @@ button.rt-shape:focus-visible {
   color: var(--rt-ink-soft, var(--_rt-retention-text));
 }
 .rt-shape.is-dimmed { opacity: 0.45; }
-.rt-shape.rt-quote:not(.is-selected)::before {
+.rt-shape.rt-quote::before,
+.rt-swatch.rt-quote {
   outline: 1px dashed var(--rt-quote-outline, var(--rt-ink, var(--_rt-ink)));
   outline-offset: -1px;
 }
+/* Keep the dashed edge visible inside the selection ring. */
+.rt-shape.rt-quote.is-selected::before { outline-offset: -4px; }
 .rt-shape.is-selected { z-index: 1; }
 .rt-shape.is-selected::after {
   content: '';

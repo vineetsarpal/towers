@@ -175,7 +175,7 @@ function RecoveryOverlay({ shape, view, y, label, fit, pixels }: {
   const input = percent(view.input)
 
   return (
-    <span className="rt-recovery-overlay">
+    <span className={xol ? 'rt-recovery-overlay' : 'rt-recovery-overlay rt-recovery-proportional'}>
       {parts.map(({ name, from, to, text }) => {
         const start = percent(from)
         const size = percent(to) - start
