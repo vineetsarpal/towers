@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import Towers from './Towers.js'
-import type { RecoveryStory, StoryStep, TowersResponse, VerticalBlock } from './types.js'
+import './styles.css'
+import type { RecoveryStory, StoryStep, Tower, TowersResponse, VerticalBlock } from './types.js'
 
 afterEach(cleanup)
 
@@ -192,5 +193,198 @@ describe('Reinsurer viewpoint', () => {
     expect(filler.tagName).toBe('DIV')
     expect(filler.className).toBe('rt-shape is-retention')
     expect(screen.getAllByRole('button')).toHaveLength(1)
+  })
+})
+
+describe('risk comparison', () => {
+  const M = 1_000_000
+  function tower(top: number, open = false, currency = 'USD'): Tower {
+    function band(hBandNo: number, from: number, to: number | null, name: string) {
+      const layer = block({
+        layerName: name, layerRef: name, colorKey: name, contractRef: name,
+        isRetention: from === 0 && to !== null, currency: from === 0 ? 'USD' : currency,
+        lowerLimit: from * M, upperLimit: to === null ? null : to * M,
+        layerAmount: to === null ? 0 : (to - from) * M,
+      })
+      return { hBandNo, bandRange: '', hyFrom: layer.lowerLimit, hyTo: layer.upperLimit, isUnlimited: to === null, verticalBlocks: [layer] }
+    }
+    return {
+      towerName: 'Per claim', towerNo: 1,
+      bands: top ? [band(1, 0, 10, 'Retention'), band(2, 10, 30, 'Birch'), band(3, 30, top, 'Maple')] : [],
+      unlimitedBands: open ? [band(4, top, null, 'Pine')] : [],
+    }
+  }
+  function response(...columns: Tower[][]): TowersResponse {
+    return { ...data, risks: columns.map((towers, i) => ({
+      riskId: String(i), insuredName: `Event ${i + 1}`,
+      towers: towers.map((t, j) => ({ ...t, towerNo: j + 1 })),
+    })) }
+  }
+  const heights = () => screen.getAllByRole('figure').map(f =>
+    parseFloat(f.querySelector<HTMLElement>('.rt-plot')!.style.height))
+
+  it.each([false, true])('shares the amount scale with open top %s', open => {
+    const pair = response([tower(100, open)], [tower(60)])
+    render(<Towers data={pair} layout="side-by-side" height={420} />)
+    const plots = heights()
+    expect(plots[0]).toBe(420)
+    expect(plots[1]).toBeCloseTo(open ? 226.8 : 252)
+    const ten = open ? 37.8 : 42
+    screen.getAllByRole('button', { name: /Birch/ }).forEach((layer, i) => {
+      expect(parseFloat(layer.style.bottom) * plots[i] / 100).toBeCloseTo(ten)
+      expect(parseFloat(layer.style.height) * plots[i] / 100).toBeCloseTo(2 * ten)
+    })
+  })
+
+  it('compares only like currencies and leaves unlimited-only towers full height', () => {
+    const group = response([tower(100)], [tower(60, false, 'CAD')], [tower(0, true)], [tower(60)])
+    const { rerender } = render(<Towers layout="side-by-side" data={group} height={300} />)
+    expect(heights()).toEqual([300, 300, 300, 180])
+    rerender(<Towers layout="side-by-side" data={group} height={300} scale="even" />)
+    expect(heights()).toEqual([300, 300, 300, 300])
+  })
+
+  function retention(top: number) {
+    const retained = tower(top)
+    for (const band of retained.bands) {
+      band.verticalBlocks = [block({ isRetention: true, currency: null, layerName: 'Retention' })]
+    }
+    return retained
+  }
+
+  it('shares the only scale in a row with retention, including the tallest tower', () => {
+    const { rerender } = render(<Towers layout="side-by-side" data={response([retention(60)], [tower(100)])} />)
+    expect(heights()).toEqual([252, 420])
+    rerender(<Towers layout="side-by-side" data={response([retention(100)], [tower(60)])} />)
+    expect(heights()).toEqual([420, 252])
+    rerender(<Towers layout="side-by-side" data={response([retention(100)], [retention(60)])} />)
+    expect(heights()).toEqual([420, 252])
+  })
+
+  it('leaves each retention tower full height when the row mixes currencies', () => {
+    const group = response([retention(100)], [tower(80)], [retention(60)], [tower(50, false, 'CAD')])
+    render(<Towers layout="side-by-side" data={group} />)
+    expect(heights()).toEqual([420, 420, 420, 420])
+  })
+
+  it('allows the comparison to shrink and uses just the flex gap above its legend', () => {
+    const { container, rerender } = render(<Towers layout="side-by-side" data={data} className="host" />)
+    const root = container.querySelector('.host')!
+    expect(getComputedStyle(root).minWidth).toBe('0px')
+    expect(getComputedStyle(root.querySelector('.rt-legend')!).marginTop).toBe('0px')
+    rerender(<Towers data={data} className="host" />)
+    expect(root.className).toBe('rt-towers host')
+    expect(getComputedStyle(root.querySelector('.rt-legend')!).marginTop).toBe('16px')
+  })
+
+  it('starts an untitled column on the first row, even when empty', () => {
+    const { rerender } = render(<Towers layout="side-by-side" data={data} riskId="r1" />)
+    expect(screen.getByRole('figure').style.gridRow).toBe('1')
+    rerender(<Towers layout="side-by-side" data={response([])} />)
+    expect(screen.getByText('No layers to draw.').style.gridRow).toBe('1')
+  })
+
+  it('ignores an absent internal selection after filtering or replacing risks', () => {
+    const pair = response([tower(100, true)], [tower(60)])
+    const { container, rerender } = render(<Towers layout="side-by-side" data={pair} />)
+    fireEvent.click(screen.getByRole('button', { name: /Pine/ }))
+    expect(container.querySelectorAll('.is-selected')).toHaveLength(1)
+    rerender(<Towers layout="side-by-side" data={pair} riskId="1" />)
+    expect(container.querySelector('.is-dimmed')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Birch/ }))
+    rerender(<Towers layout="side-by-side" data={data} />)
+    expect(container.querySelector('.is-dimmed')).toBeNull()
+    rerender(<Towers layout="side-by-side" data={data} selectedKey="Birch" />)
+    expect(container.querySelectorAll('.is-dimmed')).toHaveLength(2)
+  })
+
+  it('keeps risk order, leaves gaps and pairs repeated names by occurrence', () => {
+    const event = { ...tower(60), towerName: 'Per event' }
+    const group = response([event, tower(100), tower(60)], [], [tower(60), tower(100)])
+    const { container } = render(<Towers layout="side-by-side" data={group} />)
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Event 1', 'Event 2', 'Event 3'])
+    expect(container.querySelectorAll('section.rt-risk')[1].textContent).toBe('Event 2No layers to draw.')
+    expect(screen.getAllByRole('figure').map(f => [f.style.gridColumn, f.style.gridRow])).toEqual([
+      ['1', '2'], ['1', '3'], ['1', '4'], ['3', '3'], ['3', '4'],
+    ])
+    expect(heights()).toEqual([420, 420, 252, 252, 420])
+    expect(screen.getByRole('region').tabIndex).toBe(0)
+  })
+
+  it('shares selection and reports the clicked risk, including when clearing', () => {
+    const onSelect = vi.fn()
+    const { rerender } = render(<Towers layout="side-by-side" data={data} onSelect={onSelect} />)
+    const layers = screen.getAllByRole('button')
+    const pressed = () => layers.map(l => l.getAttribute('aria-pressed'))
+    fireEvent.click(layers[1])
+    expect(pressed()).toEqual(['true', 'true'])
+    expect(onSelect).toHaveBeenLastCalledWith('L1', data.risks[1])
+    fireEvent.click(layers[0])
+    expect(pressed()).toEqual(['false', 'false'])
+    expect(onSelect).toHaveBeenLastCalledWith(null, data.risks[0])
+    rerender(<Towers layout="side-by-side" data={data} selectedKey="L1" />)
+    fireEvent.click(layers[1])
+    expect(pressed()).toEqual(['true', 'true'])
+  })
+
+  it('shares contract fills in risk order and combines statuses in one legend', () => {
+    const a = tower(100)
+    const b = tower(60)
+    const first = a.bands[1].verticalBlocks[0]
+    const second = b.bands[2].verticalBlocks[0]
+    first.lineStatus = 'signed'
+    second.lineStatus = 'quoted'
+    b.bands[1].verticalBlocks[0].colorKey = b.bands[1].verticalBlocks[0].contractRef = 'Maple'
+    second.colorKey = second.contractRef = 'Birch'
+    const { container, rerender } = render(<Towers layout="side-by-side" data={response([a], [b])} />)
+    const fills = () => screen.getAllByRole('figure').map((f, i) =>
+      f.querySelectorAll('button')[i].style.getPropertyValue('--_rt-fill'))
+    expect(fills()).toEqual(['var(--_rt-fill-1)', 'var(--_rt-fill-1)'])
+    expect(container.querySelectorAll('.rt-legend')).toHaveLength(1)
+    expect(container.querySelector('.rt-legend')?.textContent).toMatch(/signed.*quoted/)
+    first.colorOverride = second.colorOverride = '#abcdef'
+    rerender(<Towers layout="side-by-side" data={response([a], [b])} legend={false} />)
+    expect(fills()).toEqual(['#abcdef', '#abcdef'])
+    expect(container.querySelector('.rt-legend')).toBeNull()
+  })
+
+  it('draws gross loss across columns and keeps story amounts with their risk', () => {
+    const pair = response([tower(100)], [tower(60)])
+    const position = { limitLeft: null, aadLeft: 0, reinstatementsUsed: 0 }
+    const story: RecoveryStory = {
+      stages: [], events: [],
+      steps: [{
+        step: 1, lossId: 'one', eventId: 'Wind', claimId: null, riskId: '1', date: '2026-01-01',
+        inuringStage: 1, contractRef: 'Birch', layerRef: 'Birch', basis: 'EVT', occurrenceKey: 'EVT:Wind',
+        input: { before: 0, after: 15 * M }, belowAttachment: 10 * M, absorbedByAad: 0, paid: 5 * M,
+        blockedByLimit: 0, aboveLimit: 0, notCovered: 0, outsideCession: 0, blockedBy: null,
+        ceded: 5 * M, retained: 0, reinstatementPremium: 0, before: position, after: position,
+      }],
+    }
+    render(<Towers layout="side-by-side" data={pair} loss={15 * M} story={story} />)
+    expect(screen.getAllByText('Gross loss 15M')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /5M paid/ }).closest('figure')).toBe(screen.getAllByRole('figure')[1])
+    expect(heights()).toEqual([420, 252])
+  })
+
+  it('omits the title for a single or filtered risk', () => {
+    const { rerender } = render(<Towers layout="side-by-side" data={response([tower(60)])} />)
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(heights()).toEqual([420])
+    rerender(<Towers layout="side-by-side" data={response([tower(100)], [tower(60)])} riskId="1" />)
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(heights()).toEqual([420])
+  })
+
+  it('falls back to stacked markup and local selection', () => {
+    const pair = response([tower(100)], [tower(60)])
+    const { container, rerender } = render(<Towers data={pair} />)
+    const markup = container.innerHTML
+    for (const layout of ['stacked', 'unknown'] as const) {
+      rerender(<Towers data={pair} layout={layout as 'stacked'} />)
+      expect(container.innerHTML).toBe(markup)
+    }
+    fireEvent.click(screen.getAllByRole('button')[0])
+    expect(container.querySelectorAll('.is-selected')).toHaveLength(1)
   })
 })
