@@ -9,7 +9,8 @@ import { GAP, LINE, originalLines } from './labels.js'
 import { useLabels } from './useLabels.js'
 
 /** Where the highest finite limit sits when unlimited layers need room to run past it. */
-const OPEN_TOP_AT = 0.9
+export const OPEN_TOP_AT = 0.9
+export const DEFAULT_PLOT_HEIGHT = 420
 /** Display threshold for an exhausted annual limit. */
 const EXHAUSTED_EPSILON = 1e-9
 
@@ -215,7 +216,7 @@ export function Chart({
   loss = null,
   recovery,
   scale = 'amount',
-  height: HEIGHT = 420,
+  height: HEIGHT = DEFAULT_PLOT_HEIGHT,
 }: TowerChartProps & { sharedFills?: ReturnType<typeof contractFills> }) {
   const attrs = themeAttributes({ theme, mode })
   const shapes = useMemo(() => towerShapes(tower), [tower])

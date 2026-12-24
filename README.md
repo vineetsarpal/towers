@@ -27,13 +27,14 @@ export function ProgramTowers({ response }) {
 
 ### `<Towers />`
 
-Draws every tower in a response, one section per risk, with a key underneath.
+Draws one section per risk. Stacked risks each have a key. Side-by-side risks share one key.
 
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
 | `theme` | `TowerTheme` | `'harbour'` | Colour palette. See [Theme](#theme). |
 | `mode` | `TowerMode` | `'light'` | `'light'`, `'dark'` or `'auto'`. |
 | `data` | `TowersResponse` | required | The towers response. |
+| `layout` | `'stacked' \| 'side-by-side'` | `'stacked'` | Stack risks or compare them in columns. |
 | `riskId` | `string` | all risks | Draw only this risk. |
 | `selectedKey` | `string \| null` | own state | The highlighted layer. Pass it to control selection yourself. |
 | `onSelect` | `(key, risk) => void` | | Called when a layer is clicked; `key` is `null` when the selection is cleared. |
@@ -41,9 +42,36 @@ Draws every tower in a response, one section per risk, with a key underneath.
 | `story` | `RecoveryStory` | | Draws each Risk's view of the Claim story. |
 | `untilStep` | `number` | all Steps | Draws the story through this Step, inclusive. |
 | `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
-| `height` | `number` | `420` | Plot height of each tower, in pixels. |
+| `height` | `number` | `420` | Plot height of each tower, in pixels. Side by side, the tallest tower on each scale gets this height. |
 | `legend` | `boolean` | `true` | Show the key. |
 | `className` | `string` | | Added to the outer element. |
+
+#### Compare risks side by side
+
+Send each version as a risk. Its `insuredName` is the column title. Birch moves between events, so each version includes it once in a separate contract. The same `colorOverride` keeps its colour.
+
+```ts
+const birch = { layerRef: 'BIRCH', layerName: 'Birch', layerType: 'XOL', accumulateBasis: 'EVT', isUnlimited: false, order: 100, display: { colorOverride: '#abacea' } }
+
+const program = {
+  contracts: [
+    { contractRef: 'BIRCH-1', currency: 'USD', layers: [{ ...birch, lowerLimit: 10_000_000, upperLimit: 30_000_000 }] },
+    { contractRef: 'BIRCH-2', currency: 'USD', layers: [{ ...birch, lowerLimit: 5_000_000, upperLimit: 25_000_000 }] },
+  ],
+  risks: [
+    { riskId: 'event-1', insuredName: 'First event', contractRefs: ['BIRCH-1'] },
+    { riskId: 'event-2', insuredName: 'Second event', contractRefs: ['BIRCH-2'] },
+  ],
+}
+```
+
+Use this request for drawing only because it includes some layers twice. Pass the response to `Towers`.
+
+```tsx
+<Towers data={response} layout="side-by-side" />
+```
+
+Towers with the same name share a row. Within a row, towers in the same currency share a scale unless you use `scale="even"`. Clicking a layer highlights it in every column by `layerRef`, or by name if it has no reference.
 
 ### `<TowerChart />`
 
