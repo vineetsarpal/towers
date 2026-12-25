@@ -197,6 +197,71 @@ describe('Reinsurer viewpoint', () => {
   })
 })
 
+describe('layers shared by contracts', () => {
+  function placement(second: Partial<VerticalBlock> = {}) {
+    const group = risk('r1', 'Maple')
+    const terms = { layerRef: 'CAT-1', lowerLimit: 250, upperLimit: 400, layerAmount: 150, share: 50 }
+    group.towers[0].bands[1].verticalBlocks = [
+      block({ ...terms, contractRef: 'Oak', reinsurer: 'Oak Re', xSpan: [0, 0.5] }),
+      block({ ...terms, contractRef: 'Elm', reinsurer: 'Elm Re', xSpan: [0.5, 1], ...second }),
+    ]
+    return group
+  }
+
+  it.each(['Oak', 'Elm'])('reports the clicked %s part, highlights both and clears from the other', contractRef => {
+    const group = placement()
+    const onSelect = vi.fn()
+    const { container } = render(<Towers data={{ ...data, risks: [group] }} onSelect={onSelect} />)
+    const parts = screen.getAllByRole('button')
+    const clicked = screen.getByRole('button', { name: new RegExp(contractRef) })
+    fireEvent.click(clicked)
+    expect(onSelect).toHaveBeenLastCalledWith(layerKey({ contractRef, layerRef: 'CAT-1' }), group)
+    expect(container.querySelectorAll('.rt-caption')).toHaveLength(2)
+    for (const part of parts) {
+      expect(part.classList.contains('is-selected')).toBe(true)
+      expect(part.getAttribute('aria-pressed')).toBe('true')
+    }
+    fireEvent.click(parts.find(part => part !== clicked)!)
+    expect(onSelect).toHaveBeenLastCalledWith(null, group)
+    expect(container.querySelector('.is-selected')).toBeNull()
+  })
+
+  it.each([
+    { lowerLimit: 200 }, { upperLimit: 450 }, { accumulateBasis: 'EVT' },
+    { layerType: 'FAC' }, { layerRef: 'CAT-2' },
+  ])('keeps the second contract separate when it differs by %o', difference => {
+    render(<Towers data={{ ...data, risks: [placement(difference)] }} />)
+    const [first, second] = screen.getAllByRole('button')
+    fireEvent.click(first)
+    expect(first.classList.contains('is-selected')).toBe(true)
+    expect(second.classList.contains('is-dimmed')).toBe(true)
+  })
+
+  it('does not extend a highlight into another tower of the same risk', () => {
+    const group = placement()
+    const other = placement().towers[0]
+    group.towers[0].bands[1].verticalBlocks.pop()
+    other.bands[1].verticalBlocks.shift()
+    group.towers.push({ ...other, towerNo: 2 })
+    render(<Towers data={{ ...data, risks: [group] }} />)
+    const [first, second] = screen.getAllByRole('button')
+    fireEvent.click(first)
+    expect(first.classList.contains('is-selected')).toBe(true)
+    expect(second.classList.contains('is-dimmed')).toBe(true)
+  })
+
+  it('highlights both parts in another column containing the clicked contract', () => {
+    const first = placement()
+    first.towers[0].bands[1].verticalBlocks.pop()
+    const second = { ...placement(), riskId: 'r2', insuredName: 'Birch' }
+    render(<Towers layout="side-by-side" data={{ ...data, risks: [first, second] }} />)
+    const [clicked, oak, elm] = screen.getAllByRole('button')
+    fireEvent.click(clicked)
+    expect(oak.classList.contains('is-selected')).toBe(true)
+    expect(elm.classList.contains('is-selected')).toBe(true)
+  })
+})
+
 describe('risk comparison', () => {
   const M = 1_000_000
   function tower(top: number, open = false, currency = 'USD'): Tower {

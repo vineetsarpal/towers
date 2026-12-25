@@ -29,6 +29,8 @@ export function ProgramTowers({ response }) {
 
 Draws one section per risk. Stacked risks each have a key. Side-by-side risks share one key.
 
+Within a tower, contracts that share a layer highlight together when the reference, type, basis and both limits match. This also applies to `TowerChart`. When you select a part, `onSelect` receives the key for the contract and layer you clicked. Clicking any highlighted part clears the selection.
+
 | Prop | Type | Default | |
 | --- | --- | --- | --- |
 | `theme` | `TowerTheme` | `'harbour'` | Colour palette. See [Theme](#theme). |
@@ -73,7 +75,7 @@ Use this request for drawing only because it includes some layers twice. Pass th
 
 Towers with the same name share a row. Within a row, towers in the same currency share a scale unless you use `scale="even"`.
 
-Clicking a layer highlights it in its column. Each other column highlights only the same layer in the same contract if present. Otherwise it highlights every layer with the same reference, using the layer name when the reference is missing. Clicking any highlighted layer clears the selection.
+Each column first looks for the clicked layer in the same contract. If it finds a match, it highlights that layer and any parts shared with other contracts in the same tower. Otherwise it highlights every layer with the same reference, using the layer name when the reference is missing.
 
 ### `<TowerChart />`
 

@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useMemo } from 'react'
 import { themeAttributes, contractFills, overrideLabel } from './theme.js'
 import type { ThemeProps } from './theme.js'
-import { layerReference } from './layer.js'
+import { layerReference, sharesLayer } from './layer.js'
 import { recoveryLayerKey } from './recovery.js'
 import type { LayerView, Tower, VerticalBlock } from './types.js'
 import { blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, layerTerms, towerShapes, towerTop } from './tower.js'
@@ -224,6 +224,8 @@ export function Chart({
 }) {
   const attrs = themeAttributes({ theme, mode })
   const shapes = useMemo(() => towerShapes(tower), [tower])
+  const directMatches = highlightedKeys === null ? [] : shapes.filter(({ block }) =>
+    (!block.isRetention || isLayerCedant(block)) && highlightedKeys.has(layerKey(block)))
   const recoveryFor = useMemo(() => {
     const byLayer = new Map(recovery?.map((view) => [recoveryLayerKey(view), view]))
     return (block: VerticalBlock) =>
@@ -335,7 +337,7 @@ export function Chart({
               </div>
             )
           }
-          const selected = highlightedKeys?.has(key) ?? false
+          const selected = highlightedKeys?.has(key) || directMatches.some(match => sharesLayer(block, match.block))
           const state = highlightedKeys === null ? '' : selected ? ' is-selected' : ' is-dimmed'
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
           const cover = coverState(view, block.layerType === 'XOL')
