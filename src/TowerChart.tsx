@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useMemo } from 'react'
 import { themeAttributes, contractFills, overrideLabel } from './theme.js'
 import type { ThemeProps } from './theme.js'
+import { layerReference, sharesLayer } from './layer.js'
 import { recoveryLayerKey } from './recovery.js'
 import type { LayerView, Tower, VerticalBlock } from './types.js'
 import { blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, layerTerms, towerShapes, towerTop } from './tower.js'
@@ -201,8 +202,8 @@ function RecoveryOverlay({ shape, view, y, label, fit, pixels }: {
   )
 }
 
-export default function TowerChart(props: TowerChartProps) {
-  return <Chart {...props} />
+export default function TowerChart({ selectedKey = null, ...props }: TowerChartProps) {
+  return <Chart {...props} highlightedKeys={selectedKey === null ? null : new Set([selectedKey])} />
 }
 
 export function Chart({
@@ -211,15 +212,20 @@ export function Chart({
   sharedFills,
   tower,
   fills,
-  selectedKey = null,
+  highlightedKeys,
   onSelect,
   loss = null,
   recovery,
   scale = 'amount',
   height: HEIGHT = DEFAULT_PLOT_HEIGHT,
-}: TowerChartProps & { sharedFills?: ReturnType<typeof contractFills> }) {
+}: Omit<TowerChartProps, 'selectedKey'> & {
+  sharedFills?: ReturnType<typeof contractFills>
+  highlightedKeys: Set<string> | null
+}) {
   const attrs = themeAttributes({ theme, mode })
   const shapes = useMemo(() => towerShapes(tower), [tower])
+  const directMatches = highlightedKeys === null ? [] : shapes.filter(({ block }) =>
+    (!block.isRetention || isLayerCedant(block)) && highlightedKeys.has(layerKey(block)))
   const recoveryFor = useMemo(() => {
     const byLayer = new Map(recovery?.map((view) => [recoveryLayerKey(view), view]))
     return (block: VerticalBlock) =>
@@ -331,7 +337,9 @@ export function Chart({
               </div>
             )
           }
-          const state = selectedKey === null ? '' : selectedKey === key ? ' is-selected' : ' is-dimmed'
+          const pressed = highlightedKeys?.has(key) ?? false
+          const highlighted = pressed || directMatches.some(match => sharesLayer(block, match.block))
+          const state = highlightedKeys === null ? '' : highlighted ? ' is-selected' : ' is-dimmed'
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
           const cover = coverState(view, block.layerType === 'XOL')
           const { summary, lineSummary } = view ? recoveryLabel(view, cover) : {}
@@ -351,17 +359,17 @@ export function Chart({
               </div>
             )
           }
-          const accessibleName = layerCedant ? `${block.layerName ?? key}, ${labels[0]}` : missing ? labels.join(' ') : undefined
+          const accessibleName = layerCedant ? `${block.layerName ?? layerReference(block)}, ${labels[0]}` : missing ? labels.join(' ') : undefined
           return (
             <button
               key={shape.id}
               type="button"
               {...layer}
               aria-label={view ? layer.title : accessibleName}
-              aria-pressed={selectedKey === key}
+              aria-pressed={pressed}
               onClick={(e) => {
                 e.stopPropagation()
-                onSelect(selectedKey === key ? null : key)
+                onSelect(pressed ? null : key)
               }}
             >
               {text}

@@ -1,7 +1,16 @@
 import type { VerticalBlock } from './types.js'
 
-export const layerKey = (l: { layerRef?: string | null; layerName?: string | null }) =>
-  l.layerRef || l.layerName || 'unknown'
+type Layer = { contractRef: string | null; layerRef?: string | null; layerName?: string | null }
 
-export const drawnLayerKey = (block: VerticalBlock) =>
-  JSON.stringify([block.contractRef, layerKey(block)])
+export const layerReference = (layer: Layer) =>
+  layer.layerRef || layer.layerName || 'unknown'
+
+export const layerKey = (layer: Layer) =>
+  JSON.stringify([layer.contractRef, layerReference(layer)])
+
+export function sharesLayer(a: VerticalBlock, b: VerticalBlock) {
+  return a.contractRef !== b.contractRef &&
+    layerReference(a) === layerReference(b) &&
+    a.layerType === b.layerType && a.accumulateBasis === b.accumulateBasis &&
+    a.lowerLimit === b.lowerLimit && a.upperLimit === b.upperLimit
+}

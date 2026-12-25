@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LayerView, Tower, VerticalBlock } from './types.js'
-import { blockLines, formatAmount, isLayerCedant, layerCaptions, towerShapes } from './tower.js'
+import { blockLines, formatAmount, isLayerCedant, layerCaptions, layerKey, towerShapes } from './tower.js'
 
 const block = (over: Partial<VerticalBlock>): VerticalBlock => ({
   vBlockNo: 0, sharedRiskCount: 1, color: '#ccc', layerRef: null, layerName: 'L', layerType: 'XOL', contractRef: null, lowerLimit: 0,
@@ -212,4 +212,10 @@ describe('formatAmount', () => {
       '250', '1.5K', '10K', '2.5M', '100M', '1.25B',
     ])
   })
+})
+
+it('keys a layer by contract and reference, using its name when the reference is missing', () => {
+  const key = layerKey({ contractRef: 'Oak', layerRef: 'L1' })
+  expect(layerKey({ contractRef: 'Elm', layerRef: 'L1' })).not.toBe(key)
+  expect(layerKey({ contractRef: 'Oak', layerName: 'L1' })).toBe(key)
 })

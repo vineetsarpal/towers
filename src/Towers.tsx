@@ -3,6 +3,7 @@ import { themeAttributes, contractFills } from './theme.js'
 import type { ThemeProps } from './theme.js'
 import { Chart, DEFAULT_PLOT_HEIGHT, OPEN_TOP_AT, statusClass } from './TowerChart.js'
 import type { ScaleMode } from './TowerChart.js'
+import { layerReference } from './layer.js'
 import { layerViews } from './recovery.js'
 import { isLayerCedant, isQuoteBlock, layerKey, OTHER_REINSURERS, towerTop } from './tower.js'
 import type { RecoveryStory, RiskTowers, Tower, TowersResponse } from './types.js'
@@ -75,12 +76,15 @@ function Legend({ towers }: { towers: Tower[] }) {
 
 function compareRisks(risks: RiskTowers[], plotHeight = DEFAULT_PLOT_HEIGHT) {
   const towers = risks.flatMap(risk => risk.towers)
-  const keys = new Set<string>()
+  const references = new Map<string, string>()
+  const keysByColumn: Set<string>[] = []
   type Row = { gridRow: number; maxima: Map<string | null, number>; retentionTop: number }
   const rows = new Map<string, Row[]>()
   let nextRow = risks.length > 1 ? 2 : 1
 
   const columns = risks.map(risk => {
+    const keys = new Set<string>()
+    keysByColumn.push(keys)
     const counts = new Map<string, number>()
     return risk.towers.map(tower => {
       const name = tower.towerName
@@ -97,7 +101,11 @@ function compareRisks(risks: RiskTowers[], plotHeight = DEFAULT_PLOT_HEIGHT) {
       for (const band of [...tower.bands, ...tower.unlimitedBands]) {
         for (const block of band.verticalBlocks) {
           if (!block.isRetention && currency === undefined) currency = block.currency
-          if (block.isPrimary && (!block.isRetention || isLayerCedant(block))) keys.add(layerKey(block))
+          if (block.isPrimary && (!block.isRetention || isLayerCedant(block))) {
+            const key = layerKey(block)
+            keys.add(key)
+            references.set(key, layerReference(block))
+          }
         }
       }
 
@@ -117,7 +125,7 @@ function compareRisks(risks: RiskTowers[], plotHeight = DEFAULT_PLOT_HEIGHT) {
     const height = scaleTop && largest ? plotHeight * scaleTop / largest : plotHeight
     return { gridRow: row.gridRow, height }
   }))
-  return { towers, fills: contractFills(towers), keys, cells }
+  return { towers, fills: contractFills(towers), references, keysByColumn, cells }
 }
 
 function RiskSection({
@@ -127,7 +135,7 @@ function RiskSection({
   mode,
   risk,
   titled,
-  selectedKey,
+  highlightedKeys,
   onSelect,
   loss,
   story,
@@ -140,7 +148,7 @@ function RiskSection({
   column: number
   risk: RiskTowers
   titled: boolean
-  selectedKey: string | null
+  highlightedKeys: Set<string> | null
   onSelect: (key: string | null) => void
 } & ThemeProps & Pick<TowersProps, 'loss' | 'story' | 'untilStep' | 'scale' | 'height' | 'legend'>) {
   const fills = useMemo(() => comparison?.fills ?? contractFills(risk.towers), [comparison, risk])
@@ -156,7 +164,7 @@ function RiskSection({
           mode={mode}
           tower={tower}
           sharedFills={fills}
-          selectedKey={selectedKey}
+          highlightedKeys={highlightedKeys}
           onSelect={onSelect}
           loss={loss}
           recovery={recovery}
@@ -188,11 +196,18 @@ export default function Towers({ data, riskId, layout, selectedKey, onSelect, le
   )
   const rootClass = layout === 'side-by-side' ? 'rt-towers rt-side-by-side' : 'rt-towers'
 
-  function selectionFor(risk: RiskTowers) {
-    if (selectedKey !== undefined) return selectedKey
-    if (!own) return null
-    const visible = comparison ? comparison.keys.has(own.key) : own.riskId === risk.riskId
-    return visible ? own.key : null
+  function selectionFor(risk: RiskTowers, column: number) {
+    const key = selectedKey === undefined ? own?.key : selectedKey
+    if (key == null) return null
+    if (!comparison) {
+      return selectedKey === undefined && own?.riskId !== risk.riskId ? null : new Set([key])
+    }
+
+    const reference = comparison.references.get(key)
+    if (reference === undefined) return selectedKey === undefined ? null : new Set<string>()
+    const keys = comparison.keysByColumn[column]
+    if (keys.has(key)) return new Set([key])
+    return new Set([...keys].filter(k => comparison.references.get(k) === reference))
   }
 
   const sections = risks.map((risk, column) => (
@@ -202,7 +217,7 @@ export default function Towers({ data, riskId, layout, selectedKey, onSelect, le
       column={column}
       comparison={comparison}
       titled={risks.length > 1}
-      selectedKey={selectionFor(risk)}
+      highlightedKeys={selectionFor(risk, column)}
       onSelect={(key) => {
         setOwn(key === null ? null : { riskId: risk.riskId, key })
         onSelect?.(key, risk)

@@ -1,6 +1,6 @@
 import { contractFills, palettes, validTheme } from './theme.js'
 import type { ThemeProps } from './theme.js'
-import { drawnLayerKey, layerKey } from './layer.js'
+import { layerKey, layerReference } from './layer.js'
 import type { LayerTerms, LayerView, Tower, VerticalBlock } from './types.js'
 
 // ─── Formatting ───────────────────────────────────────────────────────────────
@@ -115,9 +115,9 @@ const same = (a: number, b: number) => Math.abs(a - b) < 1e-9
 export function towerShapes(tower: Tower): Shape[] {
   const shapes: Shape[] = []
   const idOf = (b: VerticalBlock) => {
-    if (isLayerCedant(b)) return `cedant|${drawnLayerKey(b)}`
+    if (isLayerCedant(b)) return `cedant|${layerKey(b)}`
     if (b.isRetention) return JSON.stringify(['retention', b.contractRef])
-    return JSON.stringify([drawnLayerKey(b), b.reinsurer, b.blockKind, b.lineStatus])
+    return JSON.stringify([layerKey(b), b.reinsurer, b.blockKind, b.lineStatus])
   }
 
   for (const band of [...tower.unlimitedBands, ...tower.bands]) {
@@ -159,7 +159,7 @@ export function layerCaptions(shapes: Shape[], recoveryFor?: (block: VerticalBlo
     const recovery = recoveryFor?.(block)
     const target = isLayerCedant(block) ? cedantCaptions : recovery || reinsurerLabel(block) ? captions : null
     if (!target) continue
-    const key = drawnLayerKey(block)
+    const key = layerKey(block)
     const caption = target.get(key)
     if (caption) {
       caption.x0 = Math.min(caption.x0, x0)
@@ -168,7 +168,7 @@ export function layerCaptions(shapes: Shape[], recoveryFor?: (block: VerticalBlo
     } else {
       const terms = layerTerms(block)
       target.set(key, {
-        key, text: terms ? `${block.layerName}, ${terms}` : (block.layerName ?? layerKey(block)), x0, x1, to,
+        key, text: terms ? `${block.layerName}, ${terms}` : (block.layerName ?? layerReference(block)), x0, x1, to,
         ...(recovery && { recovery, isXol: block.layerType === 'XOL' }),
       })
     }
