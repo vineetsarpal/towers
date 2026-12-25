@@ -36,8 +36,8 @@ Draws one section per risk. Stacked risks each have a key. Side-by-side risks sh
 | `data` | `TowersResponse` | required | The towers response. |
 | `layout` | `'stacked' \| 'side-by-side'` | `'stacked'` | Stack risks or compare them in columns. |
 | `riskId` | `string` | all risks | Draw only this risk. |
-| `selectedKey` | `string \| null` | own state | The highlighted layer. Pass it to control selection yourself. |
-| `onSelect` | `(key, risk) => void` | | Called when a layer is clicked; `key` is `null` when the selection is cleared. |
+| `selectedKey` | `string \| null` | own state | Pass a key from `layerKey` or `null` to control selection. |
+| `onSelect` | `(key, risk) => void` | | Receives the clicked layer’s key from `layerKey` and its risk. Clearing passes `null` and the risk. |
 | `loss` | `number \| null` | `null` | Draws a loss of this amount up every tower. |
 | `story` | `RecoveryStory` | | Draws each Risk's view of the Claim story. |
 | `untilStep` | `number` | all Steps | Draws the story through this Step, inclusive. |
@@ -71,7 +71,9 @@ Use this request for drawing only because it includes some layers twice. Pass th
 <Towers data={response} layout="side-by-side" />
 ```
 
-Towers with the same name share a row. Within a row, towers in the same currency share a scale unless you use `scale="even"`. Clicking a layer highlights it in every column by `layerRef`, or by name if it has no reference.
+Towers with the same name share a row. Within a row, towers in the same currency share a scale unless you use `scale="even"`.
+
+Clicking a layer highlights it in its column. Each other column highlights only the same layer in the same contract if present. Otherwise it highlights every layer with the same reference, using the layer name when the reference is missing. Clicking any highlighted layer clears the selection.
 
 ### `<TowerChart />`
 
@@ -83,8 +85,8 @@ One tower, with no surrounding layout, for when you build the page yourself.
 | `mode` | `TowerMode` | `'light'` | `'light'`, `'dark'` or `'auto'`. |
 | `tower` | `Tower` | required | The tower to draw. |
 | `fills` | `Map<string, string>` | colours for this tower | Share a map from `assignFills(towers)` to keep colours consistent across charts. |
-| `selectedKey` | `string \| null` | `null` | The highlighted layer. |
-| `onSelect` | `(key) => void` | | Makes layers clickable. Called with `null` when the selection is cleared. |
+| `selectedKey` | `string \| null` | `null` | A key from `layerKey` or `null` for no selection. |
+| `onSelect` | `(key) => void` | | Makes layers clickable. Receives the key from `layerKey` or `null` when cleared. |
 | `loss` | `number \| null` | `null` | Draws a loss of this amount. With `recovery`, the flag reads “Gross loss”. |
 | `recovery` | `LayerView[]` | | Draws recovery fills, input lines and inuring stage badges on matching Layers. XOL Layers with a positive annual limit get a gauge and show **Exhausted** when the limit is used up. XOL Layers show one dot per reinstatement and, with an AAD, a bucket of the AAD absorbed. |
 | `scale` | `'amount' \| 'even'` | `'amount'` | Heights to scale, or every band the same height. |
@@ -151,6 +153,23 @@ Use the Engine’s `POST /recoveries` for Recovery Estimates for illustration an
 `formatAmount`, `formatPercent`, `layerTerms`, `layerKey` and `assignFills` are exported for building schedules and side panels that match the chart.
 
 `isLayerCedant(block)` (0.3.1 and later) identifies a Layer's cedant block in the reinsurer viewpoint. It returns `false` for retention fillers.
+
+#### `layerKey({ contractRef, layerRef, layerName })`
+
+Two contracts can reuse a layer reference, so `contractRef` is required and may be `null`. The key uses `layerRef`, falling back to `layerName` and then `'unknown'`. Build keys only with `layerKey` and compare them for equality. Don't read their text.
+
+To find the clicked layer in your own request, use the key from `onSelect` with the `program` above.
+
+```ts
+import { layerKey } from '@vinsa/towers'
+
+function findLayer(key: string | null) {
+  for (const { contractRef, layers } of program.contracts) {
+    const match = layers.find(layer => layerKey({ ...layer, contractRef }) === key)
+    if (match) return match
+  }
+}
+```
 
 #### `layerViews(story, options)`
 

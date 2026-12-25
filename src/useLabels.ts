@@ -3,7 +3,7 @@ import type { Measure } from './labels.js'
 import { GAP, LINE, captionHeight, fitBlock, fitCaption } from './labels.js'
 import { blockLines } from './tower.js'
 import type { Caption, Shape } from './tower.js'
-import { drawnLayerKey, layerKey } from './layer.js'
+import { layerKey, layerReference } from './layer.js'
 
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
@@ -11,7 +11,7 @@ function groupCaptions(shapes: Shape[], captions: Caption[]) {
   const members = new Map<Caption, Shape[]>()
   const under = new Map<Shape, Caption>()
   for (const c of captions) {
-    const group = shapes.filter(s => drawnLayerKey(s.block) === c.key && c.x0 < s.x1 && c.x1 > s.x0)
+    const group = shapes.filter(s => layerKey(s.block) === c.key && c.x0 < s.x1 && c.x1 > s.x0)
     members.set(c, group)
     for (const shape of group) under.set(shape, c)
   }
@@ -33,7 +33,7 @@ function layout(shapes: Shape[], groups: ReturnType<typeof groupCaptions>, y: Sc
   for (const [c, members] of groups.members) {
     // A Layer with no width has a caption but no blocks under it.
     const block = members[0]?.block
-    const name = block ? block.layerName ?? layerKey(block) : c.text
+    const name = block ? block.layerName ?? layerReference(block) : c.text
     const shortest = Math.min(...members.map(blockHeight))
     if (shortest < 18) tight.add(c)
     const heading = c.recovery ? c.text : fitCaption(c.text, name, (c.x1 - c.x0) * width, shortest, measure)

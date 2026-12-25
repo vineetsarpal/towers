@@ -1,7 +1,7 @@
-import type { VerticalBlock } from './types.js'
+type Layer = { contractRef: string | null; layerRef?: string | null; layerName?: string | null }
 
-export const layerKey = (l: { layerRef?: string | null; layerName?: string | null }) =>
-  l.layerRef || l.layerName || 'unknown'
+export const layerReference = (layer: Layer) =>
+  layer.layerRef || layer.layerName || 'unknown'
 
-export const drawnLayerKey = (block: VerticalBlock) =>
-  JSON.stringify([block.contractRef, layerKey(block)])
+export const layerKey = (layer: Layer) =>
+  JSON.stringify([layer.contractRef, layerReference(layer)])

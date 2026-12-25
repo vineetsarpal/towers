@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen } from '@testing-library/react'
-import { layerViews, TowerChart } from './index.js'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { layerKey, layerViews, TowerChart } from './index.js'
 import type { HorizontalBand, LayerView, RecoveryStory, StoryStep, Tower, VerticalBlock } from './index.js'
 
 afterEach(cleanup)
@@ -33,6 +33,28 @@ const tower: Tower = {
     band(300, 400, block({ contractRef: 'Cedar XL', layerName: 'Upper XL', lowerLimit: 300, upperLimit: 400 })),
   ],
 }
+
+it('distinguishes contracts that reuse a layer reference', () => {
+  const onSelect = vi.fn()
+  const { rerender } = render(<TowerChart tower={tower} onSelect={onSelect} />)
+  const [working, upper] = screen.getAllByRole('button')
+  fireEvent.click(working)
+  const key = layerKey({ contractRef: 'Maple XL', layerRef: 'L1' })
+  expect(onSelect).toHaveBeenLastCalledWith(key)
+  rerender(<TowerChart tower={tower} selectedKey={key} onSelect={onSelect} />)
+  expect(working.classList.contains('is-selected')).toBe(true)
+  expect(upper.classList.contains('is-dimmed')).toBe(true)
+  fireEvent.click(upper)
+  expect(onSelect).toHaveBeenLastCalledWith(layerKey({ contractRef: 'Cedar XL', layerRef: 'L1' }))
+})
+
+it('keeps the key out of an unnamed layer caption, title and accessible label', () => {
+  const unnamed = block({ layerName: null, layerRef: null, layerType: null, blockKind: 'cedant', isRetention: true })
+  render(<TowerChart tower={{ ...tower, bands: [band(100, 300, unnamed)] }} onSelect={() => {}} />)
+  expect(screen.getByText('unknown')).toBeTruthy()
+  const layer = screen.getByRole('button', { name: 'unknown, Retention' })
+  expect(layer.title).not.toContain(layerKey(unnamed))
+})
 
 it('includes Our share in the recovery tooltip', () => {
   render(<TowerChart tower={tower} recovery={[{ ...report, ourShare: 25 }]} />)
@@ -448,7 +470,7 @@ it('aligns grid lines with finite ticks and ends the open fade before the name',
       hyTo: null, isUnlimited: true,
     }],
   }
-  const { container } = render(<TowerChart tower={open} height={300} selectedKey="Sky" />)
+  const { container } = render(<TowerChart tower={open} height={300} selectedKey={layerKey({ contractRef: 'Maple XL', layerRef: 'Sky' })} />)
   observer.resize(400)
   const bottoms = (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)].map(el => el.style.bottom)
   expect(bottoms('.rt-gridline')).toEqual(bottoms('.rt-tick:not(.rt-tick-open)'))
