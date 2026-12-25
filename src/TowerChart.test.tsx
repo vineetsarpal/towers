@@ -357,6 +357,25 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('fits each caption to its own Layer when Contracts reuse a reference', () => {
+  const observer = stubMeasurement()
+  const lines = [
+    block({ contractRef: 'A', layerName: 'Alpha', reinsurer: 'Bay Re', xSpan: [0, 0.5] }),
+    block({ contractRef: 'B', layerName: 'Beta', reinsurer: 'Pine Re', xSpan: [0.5, 1] }),
+  ]
+  const { container } = render(<TowerChart tower={{ ...tower, bands: [band(100, 300, ...lines)] }} />)
+  observer.resize(160)
+  expect(Array.from(container.querySelectorAll('.rt-caption .rt-heading'), node => node.textContent))
+    .toEqual(['Alpha', 'Beta'])
+})
+
+it('draws a Layer that has no width', () => {
+  const observer = stubMeasurement()
+  const line = block({ contractRef: 'A', layerName: 'Alpha', reinsurer: 'Bay Re', xSpan: [0.5, 0.5] })
+  render(<TowerChart tower={{ ...tower, bands: [band(100, 300, line)] }} />)
+  expect(() => observer.resize(160)).not.toThrow()
+})
+
 it('keeps the original lines and caption without measurement', () => {
   const { container } = render(<TowerChart tower={narrow} />)
   expect(screen.getByText('Amber Re').nextElementSibling?.textContent).toBe('25%')

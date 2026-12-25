@@ -1,6 +1,6 @@
 import { contractFills, palettes, validTheme } from './theme.js'
 import type { ThemeProps } from './theme.js'
-import { recoveryLayerKey } from './recovery.js'
+import { drawnLayerKey, layerKey } from './layer.js'
 import type { LayerTerms, LayerView, Tower, VerticalBlock } from './types.js'
 
 // ─── Formatting ───────────────────────────────────────────────────────────────
@@ -94,8 +94,7 @@ export function blockLines(b: VerticalBlock): string[] {
 
 // ─── Geometry ─────────────────────────────────────────────────────────────────
 
-export const layerKey = (l: { layerRef?: string | null; layerName?: string | null }) =>
-  l.layerRef || l.layerName || 'unknown'
+export { layerKey }
 
 export type Shape = {
   id: string
@@ -116,10 +115,9 @@ const same = (a: number, b: number) => Math.abs(a - b) < 1e-9
 export function towerShapes(tower: Tower): Shape[] {
   const shapes: Shape[] = []
   const idOf = (b: VerticalBlock) => {
-    if (isLayerCedant(b)) return `cedant|${b.contractRef}|${layerKey(b)}`
-    if (b.isRetention) return 'retention'
-    const key = `${layerKey(b)}|${b.reinsurer ?? ''}`
-    return b.blockKind ? `${key}|${b.blockKind}|${b.lineStatus ?? ''}` : key
+    if (isLayerCedant(b)) return `cedant|${drawnLayerKey(b)}`
+    if (b.isRetention) return JSON.stringify(['retention', b.contractRef])
+    return JSON.stringify([drawnLayerKey(b), b.reinsurer, b.blockKind, b.lineStatus])
   }
 
   for (const band of [...tower.unlimitedBands, ...tower.bands]) {
@@ -130,7 +128,7 @@ export function towerShapes(tower: Tower): Shape[] {
       const below = band.isUnlimited
         ? undefined
         : shapes.find(
-            (s) => s.to === band.hyFrom && s.block.contractRef === block.contractRef &&
+            (s) => s.to === band.hyFrom &&
               idOf(s.block) === kind && same(s.x0, x0) && same(s.x1, x1),
           )
       if (below) below.to = band.hyTo
@@ -153,7 +151,6 @@ export type Caption = { key: string; text: string; x0: number; x1: number; to: n
 
 /**
  * Captions sit above reinsurer blocks, or cedant blocks if there are no reinsurer blocks.
- * When recoveryFor supplies a view, caption that Layer by its Contract and Layer references.
  */
 export function layerCaptions(shapes: Shape[], recoveryFor?: (block: VerticalBlock) => LayerView | undefined): Caption[] {
   const captions = new Map<string, Caption>()
@@ -162,7 +159,7 @@ export function layerCaptions(shapes: Shape[], recoveryFor?: (block: VerticalBlo
     const recovery = recoveryFor?.(block)
     const target = isLayerCedant(block) ? cedantCaptions : recovery || reinsurerLabel(block) ? captions : null
     if (!target) continue
-    const key = recovery ? recoveryLayerKey(block) : layerKey(block)
+    const key = drawnLayerKey(block)
     const caption = target.get(key)
     if (caption) {
       caption.x0 = Math.min(caption.x0, x0)

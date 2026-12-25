@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Tower, VerticalBlock } from './types.js'
+import type { LayerView, Tower, VerticalBlock } from './types.js'
 import { blockLines, formatAmount, isLayerCedant, layerCaptions, towerShapes } from './tower.js'
 
 const block = (over: Partial<VerticalBlock>): VerticalBlock => ({
@@ -88,6 +88,61 @@ describe('towerShapes', () => {
 })
 
 describe('layerCaptions', () => {
+  const alpha = block({ contractRef: 'A', layerRef: 'L1', layerName: 'Alpha', reinsurer: 'Bay Re', xSpan: [0, 0.5] })
+  const beta = block({ ...alpha, contractRef: 'B', layerName: 'Beta', accumulateBasis: 'EVT', xSpan: [0.5, 1] })
+  const beside = (...blocks: VerticalBlock[]) => towerShapes({ ...example3, bands: [band(0, 100, blocks)] })
+
+  it('keeps each Contract’s name, terms and span for side-by-side Layers sharing a reference', () => {
+    expect(layerCaptions(beside(alpha, beta))).toMatchObject([
+      { text: 'Alpha, 100 xs 0 per claim', x0: 0, x1: 0.5 },
+      { text: 'Beta, 100 xs 0 per event', x0: 0.5, x1: 1 },
+    ])
+  })
+
+  it('captions stacked Layers sharing a reference at their own heights', () => {
+    const shapes = towerShapes({ ...example3, bands: [
+      band(100, 200, [block({ ...alpha, lowerLimit: 100, upperLimit: 200, xSpan: [0, 1] })]),
+      band(200, 300, [block({ ...beta, lowerLimit: 200, upperLimit: 300, xSpan: [0, 1] })]),
+    ] })
+    expect(layerCaptions(shapes)).toMatchObject([
+      { text: 'Alpha, 100 xs 100 per claim', to: 200 },
+      { text: 'Beta, 100 xs 200 per event', to: 300 },
+    ])
+  })
+
+  it('keeps a cedant-only caption beside another Contract’s Layer with the same reference', () => {
+    const cedant = block({ ...beta, blockKind: 'cedant', isRetention: true, reinsurer: null })
+    expect(layerCaptions(beside(alpha, cedant))).toMatchObject([
+      { text: 'Alpha, 100 xs 0 per claim' },
+      { text: 'Beta, 100 xs 0 per event' },
+    ])
+  })
+
+  it('scopes the fallback Layer name to its Contract', () => {
+    const unnamedRef = { ...alpha, layerRef: null }
+    expect(layerCaptions(beside(unnamedRef, { ...unnamedRef, contractRef: 'B', xSpan: beta.xSpan })))
+      .toMatchObject([{ x0: 0, x1: 0.5 }, { x0: 0.5, x1: 1 }])
+  })
+
+  it('spans several reinsurers on one Layer with one caption', () => {
+    const second = { ...alpha, reinsurer: 'Pine Re', xSpan: beta.xSpan }
+    expect(layerCaptions(beside(alpha, second))).toMatchObject([{ text: 'Alpha, 100 xs 0 per claim', x0: 0, x1: 1 }])
+  })
+
+  it('keeps each recovery view on its own Contract’s caption', () => {
+    const first: LayerView = {
+      contractRef: 'A', layerRef: 'L1', inuringStage: 1, input: 80, paid: 40, paidForRisk: 40,
+      absorbedByAad: 0, blockedByLimit: 0, aboveLimit: 0,
+      after: { limitLeft: 60, aadLeft: 0, reinstatementsUsed: 0 },
+    }
+    const second = { ...first, contractRef: 'B', inuringStage: 2 }
+    const captions = layerCaptions(beside(alpha, beta), b => b.contractRef === 'A' ? first : second)
+    expect(captions).toMatchObject([
+      { text: 'Alpha, 100 xs 0 per claim', recovery: first },
+      { text: 'Beta, 100 xs 0 per event', recovery: second },
+    ])
+  })
+
   it('keeps a partly placed Layer caption over its reinsurer blocks', () => {
     const layer = { layerName: 'Cat XL 2', layerRef: 'C2', contractRef: 'C1', lowerLimit: 20, upperLimit: 50, accumulateBasis: 'EVT' }
     const lines = [
@@ -97,8 +152,8 @@ describe('layerCaptions', () => {
     ]
     const tower: Tower = { towerNo: 1, towerName: 'T', unlimitedBands: [], bands: [band(20, 50, lines)] }
 
-    expect(layerCaptions(towerShapes(tower))).toEqual([
-      { key: 'C2', text: 'Cat XL 2, 30 xs 20 per event', x0: 0, x1: 0.85, to: 50 },
+    expect(layerCaptions(towerShapes(tower))).toMatchObject([
+      { text: 'Cat XL 2, 30 xs 20 per event', x0: 0, x1: 0.85, to: 50 },
     ])
   })
 
@@ -107,8 +162,8 @@ describe('layerCaptions', () => {
     const filler = { ...retention([0, 1]), blockKind: 'cedant' as const }
     const tower: Tower = { ...example3, bands: [band(0, 400, [filler]), band(400, 500, [cedant])] }
 
-    expect(layerCaptions(towerShapes(tower))).toEqual([
-      { key: 'L3', text: 'Xol-Ly3, 100 xs 400 per claim', x0: 0, x1: 1, to: 500 },
+    expect(layerCaptions(towerShapes(tower))).toMatchObject([
+      { text: 'Xol-Ly3, 100 xs 400 per claim', x0: 0, x1: 1, to: 500 },
     ])
   })
 
