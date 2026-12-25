@@ -337,8 +337,9 @@ export function Chart({
               </div>
             )
           }
-          const selected = highlightedKeys?.has(key) || directMatches.some(match => sharesLayer(block, match.block))
-          const state = highlightedKeys === null ? '' : selected ? ' is-selected' : ' is-dimmed'
+          const pressed = highlightedKeys?.has(key) ?? false
+          const highlighted = pressed || directMatches.some(match => sharesLayer(block, match.block))
+          const state = highlightedKeys === null ? '' : highlighted ? ' is-selected' : ' is-dimmed'
           const appearance = layerCedant ? 'is-retention' : statusClass(block.lineStatus)
           const cover = coverState(view, block.layerType === 'XOL')
           const { summary, lineSummary } = view ? recoveryLabel(view, cover) : {}
@@ -365,10 +366,10 @@ export function Chart({
               type="button"
               {...layer}
               aria-label={view ? layer.title : accessibleName}
-              aria-pressed={selected}
+              aria-pressed={pressed}
               onClick={(e) => {
                 e.stopPropagation()
-                onSelect(selected ? null : key)
+                onSelect(pressed ? null : key)
               }}
             >
               {text}

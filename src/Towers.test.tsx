@@ -208,21 +208,28 @@ describe('layers shared by contracts', () => {
     return group
   }
 
-  it.each(['Oak', 'Elm'])('reports the clicked %s part, highlights both and clears from the other', contractRef => {
+  it.each([['Oak', 'Elm'], ['Elm', 'Oak']])('moves selection from %s to %s before clearing', (contractRef, otherRef) => {
     const group = placement()
     const onSelect = vi.fn()
     const { container } = render(<Towers data={{ ...data, risks: [group] }} onSelect={onSelect} />)
-    const parts = screen.getAllByRole('button')
     const clicked = screen.getByRole('button', { name: new RegExp(contractRef) })
+    const other = screen.getByRole('button', { name: new RegExp(otherRef) })
+    const pressed = () => [clicked, other].map(part => part.getAttribute('aria-pressed'))
+    expect(pressed()).toEqual(['false', 'false'])
     fireEvent.click(clicked)
     expect(onSelect).toHaveBeenLastCalledWith(layerKey({ contractRef, layerRef: 'CAT-1' }), group)
     expect(container.querySelectorAll('.rt-caption')).toHaveLength(2)
-    for (const part of parts) {
-      expect(part.classList.contains('is-selected')).toBe(true)
-      expect(part.getAttribute('aria-pressed')).toBe('true')
-    }
-    fireEvent.click(parts.find(part => part !== clicked)!)
+    expect(container.querySelectorAll('.is-selected')).toHaveLength(2)
+    expect(pressed()).toEqual(['true', 'false'])
+
+    fireEvent.click(other)
+    expect(onSelect).toHaveBeenLastCalledWith(layerKey({ contractRef: otherRef, layerRef: 'CAT-1' }), group)
+    expect(container.querySelectorAll('.is-selected')).toHaveLength(2)
+    expect(pressed()).toEqual(['false', 'true'])
+
+    fireEvent.click(other)
     expect(onSelect).toHaveBeenLastCalledWith(null, group)
+    expect(pressed()).toEqual(['false', 'false'])
     expect(container.querySelector('.is-selected')).toBeNull()
   })
 
@@ -254,11 +261,20 @@ describe('layers shared by contracts', () => {
     const first = placement()
     first.towers[0].bands[1].verticalBlocks.pop()
     const second = { ...placement(), riskId: 'r2', insuredName: 'Birch' }
-    render(<Towers layout="side-by-side" data={{ ...data, risks: [first, second] }} />)
+    const onSelect = vi.fn()
+    render(<Towers layout="side-by-side" data={{ ...data, risks: [first, second] }} onSelect={onSelect} />)
     const [clicked, oak, elm] = screen.getAllByRole('button')
     fireEvent.click(clicked)
     expect(oak.classList.contains('is-selected')).toBe(true)
     expect(elm.classList.contains('is-selected')).toBe(true)
+
+    fireEvent.click(elm)
+    expect(onSelect).toHaveBeenLastCalledWith(layerKey({ contractRef: 'Elm', layerRef: 'CAT-1' }), second)
+
+    // The first column now matches Elm by reference alone.
+    expect(clicked.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(clicked)
+    expect(onSelect).toHaveBeenLastCalledWith(null, first)
   })
 })
 
