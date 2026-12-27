@@ -10,7 +10,7 @@
 <h1>Towers</h1>
 
 <p><strong>Reinsurance visualized.</strong><br>
-Every layer, every share, in one clear picture.</p>
+Every layer, every share, from the ground up.</p>
 
 <p>
   <a href="https://www.npmjs.com/package/@vinsa/towers"><img src="https://img.shields.io/npm/v/@vinsa/towers?color=1f6fb2&label=npm" alt="npm version"></a>
