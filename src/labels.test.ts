@@ -95,3 +95,13 @@ it('removes all terms before wrapping or shortening the caption', () => {
   expect(fitCaption(text, 'North Bay', 33, 40, measure)).toBe('')
 })
 
+it('turns the short strip label before dropping the type', () => {
+  const risk = { caption: 'Oak, 20% of the risk', full: '20% of the risk', short: 'FAC 20%', percent: '20%' }
+  const layout = (width: number, height: number) =>
+    fitBlock(['Oak (A)', risk.full], { width, height, captioned: false, captionHeight: 0, retention: false, risk }, measure)
+  expect(layout(98, 46)).toMatchObject({ lines: ['Oak (A)', risk.full], sideways: false })
+  expect(layout(50, 46)).toMatchObject({ lines: ['FAC 20%'], sideways: false })
+  expect(layout(49, 46)).toMatchObject({ lines: ['FAC 20%'], sideways: true })
+  expect(layout(26, 45)).toMatchObject({ lines: ['20%'], sideways: false })
+  expect(layout(25, 45)).toMatchObject({ lines: ['20%'], sideways: true })
+})

@@ -187,7 +187,9 @@ When Steps supply `byLine`, `layerViews` sums their amounts by reinsurer over th
 
 ## Labels
 
-In narrow blocks, names can wrap or read from bottom to top. If space runs out, the chart shortens the name or leaves the block blank. Shares and other figures appear in full or are left out. A Layer caption drops its terms before wrapping or shortening the name. Hover over a block for the full text.
+On a facultative (FAC) or quota share (QS) Layer, **Facultative, 20% of the risk** means the placed share covers 20% of the whole risk. The percentage beside a reinsurer is its share of the Layer. Towers with surplus show no share of the risk.
+
+Narrow strips drop the name and keep the percentage, first **FAC 20%** or **QS 20%**, then **20%**. The label can read from bottom to top. Other captions drop their terms before wrapping or shortening the name. Hover over a block for the full text.
 
 ## Theme
 

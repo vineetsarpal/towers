@@ -1,9 +1,17 @@
+import type { Shape } from './tower.js'
+
 export type Measure = (text: string, face: 'name' | 'figure' | 'caption') => number
 
 // These sizes mirror the line heights and padding in styles.css.
 export const LINE = 15
 export const GAP = 2
-const CAPTION = 2 + 14
+export const CAPTION = 2 + 14
+export const CAPTION_INSET = 3
+export const CAPTION_PADDING = 2 * 2
+export const SIDEWAYS_WIDTH = 14 + 1 // line height and left inset
+export const BADGE_SIZE = 14
+export const BADGE_PADDING = 2 * 2
+export const BADGE_GAP = 4
 const DOUBLE_CAPTION = CAPTION + 14
 /** Blank space above the letters of a line, which a caption may cover. */
 const LEADING = 3
@@ -54,10 +62,10 @@ function shorten(name: string, fits: (line: string) => boolean) {
   return best
 }
 
-export function fitCaption(text: string, name: string, width: number, height: number, measure: Measure) {
-  // Three pixels of inset and two of padding on each side.
-  const fits = (line: string) => measure(line, 'caption') <= width - 10
+export function fitCaption(text: string, name: string, width: number, height: number, measure: Measure, risk?: Shape['riskShare']) {
+  const fits = (line: string) => measure(line, 'caption') <= width - 2 * CAPTION_INSET - CAPTION_PADDING
   if (fits(text)) return text
+  if (risk) return [risk.short, risk.percent].find(fits) ?? ''
   if (fits(name)) return name
   // Keep two centred lines clear of the 30px double caption.
   if (height >= 2 * DOUBLE_CAPTION + 2 * LINE + 4) {
@@ -80,6 +88,7 @@ type Box = {
   /** Height of the caption over this block, or 0 if it stops short of the block. */
   captionHeight: number
   retention: boolean
+  risk?: Shape['riskShare']
 }
 
 const empty: Layout = { lines: [], nameLines: 0, sideways: false, paddingTop: 0 }
@@ -104,6 +113,18 @@ export function fitBlock(labels: string[], box: Box, measure: Measure, nominalHe
     const clear = turned ? captionHeight : covered
     const paddingTop = extent + 2 * clear > height ? clear : 0
     return { lines, nameLines, sideways: turned, paddingTop }
+  }
+
+  if (box.risk) {
+    if (rows >= 2 && measure(labels[0], 'name') <= horizontal && measure(box.risk.full, 'figure') <= horizontal) {
+      return draw(labels)
+    }
+    for (const line of [box.risk.short, box.risk.percent]) {
+      const length = measure(line, 'name')
+      if (length <= horizontal) return draw([line])
+      if (columns >= 1 && length <= sideways) return draw([line], 1, true)
+    }
+    return empty
   }
 
   if (original.every((line, i) => measure(line, i ? 'figure' : 'name') <= horizontal)) return draw(original)

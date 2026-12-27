@@ -66,8 +66,22 @@ export function isLayerCedant(block: VerticalBlock): boolean {
   return block.blockKind === 'cedant' && block.contractRef != null
 }
 
+type RiskShare = { caption: string; full: string; short: string; percent: string }
+
+function riskShare(b: VerticalBlock) {
+  if (b.isRetention || b.blockKind === 'cedant' || !(b.cededShare > 0) ||
+      (b.layerType !== 'QSR' && b.layerType !== 'FAC')) return
+
+  const percent = formatPercent(b.cededShare)
+  const type = b.layerType === 'QSR' ? 'QS' : 'FAC'
+  const full = `${percent} of the risk`
+  const caption = `${b.layerName ?? layerReference(b)}, ${full}`
+  return { caption, full, short: `${type} ${percent}`, percent }
+}
+
 /** The lines written inside a block, most important first. */
-export function blockLines(b: VerticalBlock): string[] {
+export function blockLines(source: VerticalBlock | Shape): string[] {
+  const { block: b, riskShare } = 'block' in source ? source : { block: source, riskShare: undefined }
   if (b.isRetention) return [b.share < 99.995 ? `Retention ${formatPercent(b.share)}` : 'Retention']
   const reinsurer = reinsurerLabel(b)
   if (reinsurer) {
@@ -77,6 +91,7 @@ export function blockLines(b: VerticalBlock): string[] {
   }
 
   const lines = [b.layerRef ? `${b.layerName} (${b.layerRef})` : (b.layerName ?? 'Layer')]
+  if (riskShare) return [b.layerName ? lines[0] : layerReference(b), riskShare.full]
   const terms = layerTerms(b)
   if (terms) lines.push(terms)
 
@@ -99,6 +114,7 @@ export { layerKey }
 export type Shape = {
   id: string
   block: VerticalBlock
+  riskShare?: RiskShare
   from: number
   /** null: no upper limit, drawn to the top of the tower. */
   to: number | null
@@ -120,7 +136,9 @@ export function towerShapes(tower: Tower): Shape[] {
     return JSON.stringify([layerKey(b), b.reinsurer, b.blockKind, b.lineStatus])
   }
 
-  for (const band of [...tower.unlimitedBands, ...tower.bands]) {
+  const bands = [...tower.unlimitedBands, ...tower.bands]
+  const hasSurplus = bands.some(band => band.verticalBlocks.some(b => b.layerType === 'SPL'))
+  for (const band of bands) {
     for (const block of band.verticalBlocks) {
       if (!block.isPrimary) continue
       const [x0, x1] = block.xSpan
@@ -133,9 +151,11 @@ export function towerShapes(tower: Tower): Shape[] {
           )
       if (below) below.to = band.hyTo
       else {
+        const risk = hasSurplus ? undefined : riskShare(block)
         shapes.push({
           id: `${kind}|${band.isUnlimited ? 'u' : band.hyFrom}|${x0}`,
           block,
+          ...(risk && { riskShare: risk }),
           from: band.hyFrom,
           to: band.isUnlimited ? null : band.hyTo,
           x0,
@@ -147,7 +167,16 @@ export function towerShapes(tower: Tower): Shape[] {
   return shapes
 }
 
-export type Caption = { key: string; text: string; x0: number; x1: number; to: number | null; recovery?: LayerView; isXol?: boolean }
+export type Caption = {
+  key: string
+  text: string
+  x0: number
+  x1: number
+  to: number | null
+  recovery?: LayerView
+  isXol?: boolean
+  riskShare?: RiskShare
+}
 
 /**
  * Captions sit above reinsurer blocks, or cedant blocks if there are no reinsurer blocks.
@@ -155,26 +184,35 @@ export type Caption = { key: string; text: string; x0: number; x1: number; to: n
 export function layerCaptions(shapes: Shape[], recoveryFor?: (block: VerticalBlock) => LayerView | undefined): Caption[] {
   const captions = new Map<string, Caption>()
   const cedantCaptions = new Map<string, Caption>()
-  for (const { block, x0, x1, to } of shapes) {
+  for (const { block, x0, x1, to, riskShare } of shapes) {
     const recovery = recoveryFor?.(block)
     const target = isLayerCedant(block) ? cedantCaptions : recovery || reinsurerLabel(block) ? captions : null
     if (!target) continue
     const key = layerKey(block)
     const caption = target.get(key)
     if (caption) {
+      // A shared key can group different Layers. Keep only a label they agree on.
+      if (caption.riskShare?.caption !== riskShare?.caption || caption.riskShare?.short !== riskShare?.short) {
+        delete caption.riskShare
+      }
       caption.x0 = Math.min(caption.x0, x0)
       caption.x1 = Math.max(caption.x1, x1)
       if (recovery) caption.to = to === null || caption.to === null ? null : Math.max(caption.to, to)
     } else {
       const terms = layerTerms(block)
+      const name = terms ? `${block.layerName}, ${terms}` : (block.layerName ?? layerReference(block))
       target.set(key, {
-        key, text: terms ? `${block.layerName}, ${terms}` : (block.layerName ?? layerReference(block)), x0, x1, to,
+        ...(riskShare && { riskShare }),
+        key, text: name, x0, x1, to,
         ...(recovery && { recovery, isXol: block.layerType === 'XOL' }),
       })
     }
   }
   for (const [key, caption] of cedantCaptions) {
     if (!captions.has(key)) captions.set(key, caption)
+  }
+  for (const caption of captions.values()) {
+    if (caption.riskShare) caption.text = caption.riskShare.caption
   }
   return [...captions.values()]
 }

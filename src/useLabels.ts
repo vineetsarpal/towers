@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Measure } from './labels.js'
-import { GAP, LINE, captionHeight, fitBlock, fitCaption } from './labels.js'
-import { blockLines } from './tower.js'
+import {
+  BADGE_GAP, BADGE_PADDING, BADGE_SIZE, CAPTION, CAPTION_INSET, CAPTION_PADDING,
+  GAP, LINE, SIDEWAYS_WIDTH, captionHeight, fitBlock, fitCaption,
+} from './labels.js'
+import { blockLines, reinsurerLabel } from './tower.js'
 import type { Caption, Shape } from './tower.js'
 import { layerKey, layerReference } from './layer.js'
 
@@ -15,7 +18,22 @@ function groupCaptions(shapes: Shape[], captions: Caption[]) {
     members.set(c, group)
     for (const shape of group) under.set(shape, c)
   }
-  return { members, under }
+  const lines = new Map(shapes.map(shape => {
+    const labels = blockLines(shape)
+    const named = reinsurerLabel(shape.block)
+    const risk = named ? undefined : shape.riskShare
+    const caption = under.get(shape)
+    return [shape, {
+      full: named && shape.riskShare ? [shape.riskShare.caption, ...labels] : labels,
+      // Before measurement the chart renders the full caption.
+      forHeading(heading = caption?.text) {
+        return risk && caption?.riskShare && heading
+          ? { visible: labels.slice(0, 1), risk: undefined }
+          : { visible: labels, risk }
+      },
+    }]
+  }))
+  return { members, under, lines }
 }
 
 /** Room for the badge, gauge, dots and bucket beside a caption in a recovery view. */
@@ -29,25 +47,42 @@ function layout(shapes: Shape[], groups: ReturnType<typeof groupCaptions>, y: Sc
   const blocks = new Map<Shape, ReturnType<typeof fitBlock> & { textTop: number; textBottom: number; noteFits: boolean }>()
   const tight = new Set<Caption>()
   const headings = new Map<Caption, string>()
-  const reach = new Map<Caption, number>()
+  const sideways = new Set<Caption>()
+  const bounds = new Map<Caption, { right: number; height: number }>()
   for (const [c, members] of groups.members) {
     // A Layer with no width has a caption but no blocks under it.
     const block = members[0]?.block
     const name = block ? block.layerName ?? layerReference(block) : c.text
     const shortest = Math.min(...members.map(blockHeight))
     if (shortest < 18) tight.add(c)
-    const heading = c.recovery ? c.text : fitCaption(c.text, name, (c.x1 - c.x0) * width, shortest, measure)
+    const span = (c.x1 - c.x0) * width
+    const badge = c.recovery && c.riskShare
+      ? Math.max(BADGE_SIZE, measure(String(c.recovery.inuringStage), 'caption') + BADGE_PADDING) + BADGE_GAP : 0
+    let heading = c.recovery && !c.riskShare ? c.text
+      : fitCaption(c.text, name, span - badge, shortest, measure, c.riskShare)
+    if (!heading && c.riskShare && span >= CAPTION &&
+        shortest >= badge + measure(c.riskShare.percent, 'caption') + 2 * CAPTION_INSET + CAPTION_PADDING) {
+      heading = c.riskShare.percent
+      sideways.add(c)
+    }
     headings.set(c, heading)
-    const drawn = Math.max(...heading.split('\n').map(line => measure(line, 'caption'))) + 7
-    reach.set(c, c.x0 * width + drawn + (c.recovery ? STATUS_WIDTH : 0))
+    const drawn = Math.max(...heading.split('\n').map(line => measure(line, 'caption'))) + CAPTION_INSET + CAPTION_PADDING
+    const status = c.recovery && !c.riskShare ? STATUS_WIDTH : badge
+    bounds.set(c, {
+      right: c.x0 * width + (sideways.has(c) ? SIDEWAYS_WIDTH : drawn + status),
+      height: sideways.has(c) ? drawn + badge : captionHeight(heading) || (badge ? CAPTION : 0),
+    })
   }
   for (const s of shapes) {
     const c = groups.under.get(s)
-    const reserved = c && reach.get(c)! > s.x0 * width ? captionHeight(headings.get(c)!) : 0
+    const caption = c && bounds.get(c)
+    const reserved = caption && caption.right > s.x0 * width ? caption.height : 0
     const blockWidth = (s.x1 - s.x0) * width
     // Round to a CSS layout unit before testing exact line cutoffs.
     const innerHeight = Math.round((y(s.to) - y(s.from)) * plotHeight * 64) / 64 - GAP
-    const fit = fitBlock(blockLines(s.block), {
+    const { visible, risk } = groups.lines.get(s)!.forHeading(c && headings.get(c))
+    const fit = fitBlock(visible, {
+      risk,
       width: blockWidth,
       height: innerHeight,
       captioned: Boolean(c),
@@ -60,7 +95,7 @@ function layout(shapes: Shape[], groups: ReturnType<typeof groupCaptions>, y: Sc
     const textTop = extent ? (innerHeight + fit.paddingTop - extent) / 2 : innerHeight
     blocks.set(s, { ...fit, textTop, textBottom: textTop + extent, noteFits: blockWidth - GAP >= measure('limit used up', 'caption') + 8 })
   }
-  return { blocks, headings, tight }
+  return { blocks, headings, tight, sideways }
 }
 
 export function useLabels(shapes: Shape[], captions: Caption[], y: Scale, height: number) {
@@ -113,5 +148,5 @@ export function useLabels(shapes: Shape[], captions: Caption[], y: Scale, height
     }
   }, [shapes, groups, y, height])
 
-  return { plot, labels, under: groups.under }
+  return { plot, labels, under: groups.under, blockText: groups.lines }
 }

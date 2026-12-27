@@ -498,3 +498,107 @@ it('marks only proportional recovery shading to fade at an open top', () => {
   expect(overlay(/^Quota share/)).toContain('rt-recovery-proportional')
   expect(overlay(/^Working XL/)).not.toContain('rt-recovery-proportional')
 })
+
+const strip = block({ layerName: 'Oak', layerType: 'FAC', participationShare: 60, cededShare: 30, order: 50 })
+const strips = (...blocks: VerticalBlock[]) => ({ ...tower, bands: [band(0, 100, ...blocks)] })
+
+it.each([false, true])('fits the risk caption and preserves its full button name and title (recovery %s)', recovery => {
+  const observer = stubMeasurement()
+  const line = { ...strip, reinsurer: 'Elm Re' }
+  const { container } = render(<TowerChart tower={strips(line)} onSelect={vi.fn()}
+    recovery={recovery ? [{ ...report, aboveLimit: 0 }] : undefined} />)
+  const badge = recovery ? 18 : 0
+  for (const [width, expected] of [[200, 'Oak, 30% of the risk'], [52, 'FAC 30%'], [28, '30%']] as const) {
+    observer.resize(width + badge)
+    const caption = container.querySelector('.rt-caption')!
+    expect(caption.querySelector('.rt-heading')?.textContent ?? caption.lastChild?.textContent).toBe(expected)
+    if (recovery) expect(screen.getByLabelText('Inuring stage 3')).toBeTruthy()
+  }
+  for (const width of [42, 10]) {
+    observer.resize(width)
+    const button = screen.getByRole('button', { name: /^Oak, 30% of the risk Elm Re 100%/ })
+    expect(button.title.match(/30% of the risk/g)).toHaveLength(1)
+    if (recovery) expect(screen.getByLabelText('Inuring stage 3')).toBeTruthy()
+  }
+})
+
+it.each(['FAC', 'QSR'])('fits unnamed %s blocks and moves the share into a recovery caption', layerType => {
+  const observer = stubMeasurement()
+  const data = strips({ ...strip, layerType })
+  const { container, rerender } = render(<TowerChart tower={data} height={39} onSelect={vi.fn()} />)
+  const button = () => screen.getByRole('button', { name: /Oak \(L1\).*30% of the risk/ })
+  observer.resize(160)
+  expect(button().firstElementChild?.textContent).toBe('Oak (L1)')
+  expect(button().lastElementChild?.textContent).toBe('30% of the risk')
+  observer.resize(50)
+  expect(button().textContent).toBe(layerType === 'FAC' ? 'FAC 30%' : 'QS 30%')
+  observer.resize(26)
+  expect(button().textContent).toBe('30%')
+  expect(button().title).toContain('30% of the risk')
+  rerender(<TowerChart tower={data} recovery={[{ ...report, aboveLimit: 0 }]} onSelect={vi.fn()} />)
+  observer.resize(200)
+  expect(container.querySelector('.rt-caption')?.textContent).toContain('Oak, 30% of the risk')
+  expect(button().textContent).toBe('Oak (L1)')
+  expect(button().title.match(/30% of the risk/g)).toHaveLength(1)
+})
+
+it('keeps the full risk label on a static block with a hidden caption', () => {
+  const observer = stubMeasurement()
+  const { container } = render(<TowerChart tower={strips({ ...strip, reinsurer: 'Elm Re' })} />)
+  observer.resize(10)
+  const shape = container.querySelector<HTMLElement>('.rt-shape')!
+  expect(shape.title).toContain('Oak, 30% of the risk')
+  expect(shape.querySelector('.rt-sr-only')?.textContent).toBe('Oak, 30% of the risk Elm Re 100%')
+})
+
+it('keeps the old block lines even if the surplus block is not primary', () => {
+  const data = strips(strip, block({ layerType: 'SPL', isPrimary: false }))
+  render(<TowerChart tower={data} />)
+  expect(screen.getByText('60%')).toBeTruthy()
+  expect(screen.getByText('Placed at 30%')).toBeTruthy()
+})
+
+it.each([false, true])('turns the percentage when even the bare figure is too wide (recovery %s)', recovery => {
+  const observer = stubMeasurement()
+  const data = strips({ ...strip, layerType: 'QSR', reinsurer: 'Elm Re' })
+  const { container } = render(<TowerChart tower={data} recovery={recovery ? [report] : undefined} />)
+  observer.resize(18)
+  expect(container.querySelector('.rt-caption-sideways .rt-heading')?.textContent).toBe('30%')
+  if (recovery) expect(screen.getByLabelText('Inuring stage 3')).toBeTruthy()
+  observer.resize(46 + (recovery ? 18 : 0))
+  expect(container.querySelector('.rt-caption .rt-heading')?.textContent).toBe('QS 30%')
+  expect(container.querySelector('.rt-caption-sideways')).toBeNull()
+})
+
+it('keeps each strip’s share when a shared recovery caption is ambiguous', () => {
+  const observer = stubMeasurement()
+  const fac = block({ ...strip, layerRef: '', xSpan: [0, 0.3] })
+  const qs = block({ ...fac, layerType: 'QSR', cededShare: 20, xSpan: [0.3, 0.5] })
+  const { container } = render(<TowerChart tower={strips(fac, qs)} onSelect={vi.fn()}
+    recovery={[{ ...report, layerRef: '', aboveLimit: 0 }]} />)
+  observer.resize(240)
+  const [first, second] = screen.getAllByRole('button')
+  expect(second.title).toContain('20% of the risk')
+  expect(first.title).toContain('30% of the risk')
+  expect(container.querySelectorAll('.rt-caption')).toHaveLength(1)
+  expect(container.querySelector('.rt-caption')?.textContent).toBe('3Oak')
+  expect(first.textContent).toBe('FAC 30%')
+  expect(second.textContent).toBe('QS 20%')
+  observer.resize(600)
+  expect(first.textContent).toContain('30% of the risk')
+  expect(second.textContent).toContain('20% of the risk')
+})
+
+it('puts the share back in a 45px square block when only the badge fits above it', () => {
+  const observer = stubMeasurement()
+  const data = strips({ ...strip, layerRef: '', cededShare: 20 })
+  const { container } = render(<TowerChart tower={data} height={45} onSelect={vi.fn()}
+    recovery={[{ ...report, layerRef: '', aboveLimit: 0 }]} />)
+  const button = screen.getByRole('button')
+  for (const width of [45, 46, 45]) {
+    observer.resize(width)
+    expect(screen.getByLabelText('Inuring stage 3')).toBeTruthy()
+    expect(container.querySelector('.rt-heading')?.textContent).toBe(width === 45 ? '' : '20%')
+    expect(button.textContent).toBe(width === 45 ? '20%' : 'Oak')
+  }
+})

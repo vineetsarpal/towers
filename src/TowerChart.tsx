@@ -4,7 +4,7 @@ import type { ThemeProps } from './theme.js'
 import { layerReference, sharesLayer } from './layer.js'
 import { recoveryLayerKey } from './recovery.js'
 import type { LayerView, Tower, VerticalBlock } from './types.js'
-import { blockLines, formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, layerTerms, towerShapes, towerTop } from './tower.js'
+import { formatAmount, isLayerCedant, isQuoteBlock, layerCaptions, layerKey, layerTerms, towerShapes, towerTop } from './tower.js'
 import type { Shape } from './tower.js'
 import { GAP, LINE, originalLines } from './labels.js'
 import { useLabels } from './useLabels.js'
@@ -275,7 +275,7 @@ export function Chart({
 
   const lossTop = top || openRecoveryTop
   const lossAt = loss !== null && lossTop > 0 ? y(Math.min(loss, lossTop)) : null
-  const { plot, labels: fitted, under } = useLabels(shapes, captions, y, HEIGHT)
+  const { plot, labels: fitted, under, blockText } = useLabels(shapes, captions, y, HEIGHT)
 
   return (
     <div className="rt-chart" {...attrs}>
@@ -299,9 +299,9 @@ export function Chart({
           const key = layerKey(block)
           const view = recoveryFor(block)
           const caption = under.get(shape)
-          const labels = blockLines(block)
+          const { full: labels, forHeading } = blockText.get(shape)!
           const fit = fitted?.blocks.get(shape)
-          const lines = fit?.lines ?? originalLines(labels, height * HEIGHT, Boolean(caption))
+          const lines = fit?.lines ?? originalLines(forHeading().visible, height * HEIGHT, Boolean(caption))
           const heading = caption && fitted?.headings.get(caption)
           const missingTerms = heading !== undefined && heading !== caption?.text ? layerTerms(block) : null
           const pixels = height * HEIGHT - GAP
@@ -344,11 +344,12 @@ export function Chart({
           const cover = coverState(view, block.layerType === 'XOL')
           const { summary, lineSummary } = view ? recoveryLabel(view, cover) : {}
           const fill = layerCedant ? undefined : ownFills.get(block.colorKey)
+          const titleLines = shape.riskShare ? labels : [block.layerName, ...labels]
           const layer = {
             'data-rt-label': typeof fill === 'string' ? overrideLabel(fill, attrs['data-rt-theme']) : undefined,
             className: `rt-shape ${appearance}${isQuoteBlock(block) ? ' rt-quote' : ''}${state}${openTop}${view ? ' rt-shape-recovery' : ''}${cover?.limit?.exhausted ? ' rt-exhausted' : ''}`,
             style: { ...style, '--_rt-fill': typeof fill === 'number' ? `var(--_rt-fill-${fill + 1})` : fill },
-            title: [block.layerName, ...labels, missingTerms ?? undefined, summary, lineSummary].filter((v, i, all) => v !== undefined && all.indexOf(v) === i).join('\n'),
+            title: [...titleLines, missingTerms ?? undefined, summary, lineSummary].filter((v, i, all) => v !== undefined && all.indexOf(v) === i).join('\n'),
           }
           const overlay = view && summary && <RecoveryOverlay shape={shape} view={view} y={y} label={summary} pixels={pixels} fit={fit} />
           if (!onSelect) {
@@ -365,7 +366,7 @@ export function Chart({
               key={shape.id}
               type="button"
               {...layer}
-              aria-label={view ? layer.title : accessibleName}
+              aria-label={shape.riskShare ? layer.title.replaceAll('\n', ' ') : view ? layer.title : accessibleName}
               aria-pressed={pressed}
               onClick={(e) => {
                 e.stopPropagation()
@@ -383,7 +384,9 @@ export function Chart({
           const at = y(c.to)
           const markInside = lossAt !== null && lossAt >= at && (lossAt - at) * HEIGHT < 18
           const width = `${(c.x1 - c.x0) * 100}%`
+          const turned = fitted?.sideways.has(c)
           const tight = fitted?.tight.has(c) ? ' rt-caption-tight' : ''
+          const captionClass = turned ? ' rt-caption-sideways' : tight
           const captionWidth = `calc(${width} - 6px)`
           const bottom = `${at * 100}%`
           const left = `${c.x0 * 100}%`
@@ -397,9 +400,9 @@ export function Chart({
               {c.recovery.inuringStage}
             </span>
           )
-          // Too narrow for any of the name: leave out the box, but keep the text for screen readers.
-          const caption = heading === '' ? <span className="rt-sr-only">{c.text}</span> : (
-            <span className={'rt-caption' + (cover ? ' rt-caption-status-row' : '') + tight} style={shareRow ? undefined : { maxWidth: captionWidth, bottom, left }}>
+          // Risk captions are already included in each block’s accessible text.
+          const caption = !heading && !badge ? (c.riskShare ? null : <span className="rt-sr-only">{c.text}</span>) : (
+            <span className={'rt-caption' + (cover ? ' rt-caption-status-row' : '') + captionClass} style={shareRow ? undefined : { maxWidth: turned ? undefined : captionWidth, bottom, left }}>
               {cover ? (
                 <>
                   <span className="rt-caption-status">
@@ -413,10 +416,10 @@ export function Chart({
                 </>
               ) : <>
                 {badge}
-                {heading === c.text ? c.text : (
+                {!c.riskShare && heading === c.text ? c.text : (
                   <>
                     <span aria-hidden className="rt-heading">{heading}</span>
-                    <span className="rt-sr-only">{c.text}</span>
+                    {!c.riskShare && <span className="rt-sr-only">{c.text}</span>}
                   </>
                 )}
               </>}

@@ -92,6 +92,37 @@ describe('layerCaptions', () => {
   const beta = block({ ...alpha, contractRef: 'B', layerName: 'Beta', accumulateBasis: 'EVT', xSpan: [0.5, 1] })
   const beside = (...blocks: VerticalBlock[]) => towerShapes({ ...example3, bands: [band(0, 100, blocks)] })
 
+  it('uses the placed risk share once across lines, even at scaled widths', () => {
+    const fac = block({ ...alpha, layerType: 'FAC', order: 50, participationShare: 80, cededShare: 33.333, xSpan: [0, 0.1] })
+    expect(layerCaptions(beside(fac))).toMatchObject([{ text: 'Alpha, 33.33% of the risk' }])
+    const second = block({ ...fac, reinsurer: 'Pine Re', xSpan: [0.1, 0.2] })
+    expect(layerCaptions(beside(fac, second))).toMatchObject([{ text: 'Alpha, 33.33% of the risk', x0: 0, x1: 0.2 }])
+    expect(layerCaptions(beside({ ...fac, cededShare: 0 }))).toMatchObject([{ text: 'Alpha' }])
+  })
+
+  it('omits a disputed share from the caption when two Layers have only a name in common within a Contract', () => {
+    const fac = block({ ...alpha, layerName: 'Oak', layerRef: null, layerType: 'FAC', cededShare: 30 })
+    const qs = block({ ...fac, layerType: 'QSR', cededShare: 20, xSpan: beta.xSpan })
+    const shapes = beside(fac, qs)
+    expect(layerCaptions(shapes)).toMatchObject([{ text: 'Oak', x0: 0, x1: 1 }])
+    expect(shapes.map(s => s.riskShare?.short)).toEqual(['FAC 30%', 'QS 20%'])
+    expect(layerCaptions(beside(fac, { ...qs, cededShare: 30 }))[0].riskShare).toBeUndefined()
+  })
+
+  it('takes the quota share from reinsurers and leaves a cedant-only caption alone', () => {
+    const line = block({ ...alpha, layerType: 'QSR', cededShare: 50 })
+    const cedant = block({ ...line, blockKind: 'cedant', isRetention: true, reinsurer: null, cededShare: 0, xSpan: [0.5, 1] })
+    expect(layerCaptions(beside(cedant, line))).toMatchObject([{ text: 'Alpha, 50% of the risk', x1: 0.5 }])
+    expect(layerCaptions(beside(cedant))).toMatchObject([{ text: 'Alpha' }])
+  })
+
+  it('keeps all captions unchanged with surplus anywhere in the tower', () => {
+    const surplus = block({ ...alpha, contractRef: 'S', layerType: 'SPL', layerName: 'Cove' })
+    const lines = [block({ ...alpha, layerType: 'FAC' }), block({ ...beta, layerType: 'QSR' })]
+    expect(layerCaptions(beside(...lines, surplus)).map(c => c.text))
+      .toEqual(['Alpha', 'Beta', 'Cove, limits 0 to 100'])
+  })
+
   it('keeps each Contract’s name, terms and span for side-by-side Layers sharing a reference', () => {
     expect(layerCaptions(beside(alpha, beta))).toMatchObject([
       { text: 'Alpha, 100 xs 0 per claim', x0: 0, x1: 0.5 },
@@ -180,6 +211,17 @@ describe('blockLines', () => {
 
   it('adds the annual aggregate deductible to the terms', () => {
     expect(blockLines(block({ ...ly1, aad: 80 }))[1]).toBe('150 xs 250 xs 80 per claim')
+  })
+
+  it.each(['QSR', 'FAC'])('only gives a %s risk share with a shape from a tower without surplus', layerType => {
+    const strip = block({ layerType, layerName: 'Oak', layerRef: 'A', participationShare: 60, order: 50, cededShare: 30 })
+    const surplus = block({ layerType: 'SPL', layerName: 'Birch' })
+    const shape = (...others: VerticalBlock[]) =>
+      towerShapes({ ...example3, bands: [band(0, 100, [strip, ...others])] })[0]
+    const original = ['Oak (A)', '60%', 'Placed at 30%']
+    expect(blockLines(shape())).toEqual(['Oak (A)', '30% of the risk'])
+    expect(blockLines(shape(surplus))).toEqual(original)
+    expect(blockLines(strip)).toEqual(original)
   })
 
   it('shows how much of a quota share is placed', () => {
