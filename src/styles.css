@@ -524,6 +524,19 @@ button.rt-shape:focus-visible {
   line-height: 14px;
   pointer-events: none;
 }
+.rt-caption-sideways {
+  writing-mode: vertical-rl;
+  transform: translate(1px, calc(100% + 3px));
+  padding: 2px 0;
+}
+.rt-caption-sideways .rt-heading {
+  display: inline-block;
+  transform: rotate(180deg);
+}
+.rt-caption-sideways .rt-recovery-stage {
+  writing-mode: horizontal-tb;
+  margin: 0 0 4px;
+}
 .rt-caption-status-row {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
