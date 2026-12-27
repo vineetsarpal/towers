@@ -22,7 +22,8 @@ Use Node.js 24.
 - Theme values live in `src/styles.css`. Keep the hex fills and contrast candidates in `src/theme.ts` in sync.
 - Relative imports carry `.js` extensions.
 - The build adds a `'use client'` banner so the package works under server-component frameworks.
-- The README's props tables document the public API: update them in the same change as the props.
+- The public API is documented at https://towers.vinsa.dev/docs/, not in the README. A PR that changes props, helpers or CSS variables says what the docs need to say. Update the README when the change affects its examples, features or component list.
+- The README's pictures are in `.github/assets/`, in light and dark versions. The README links to them by full address so they also show on npm. Retake them when the default look changes.
 
 ## Style
 
