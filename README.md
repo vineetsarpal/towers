@@ -165,7 +165,7 @@ Pass the response through unchanged. The API works out the layering and this pac
 
 Bug reports and ideas are welcome in [issues](https://github.com/vineetsarpal/towers/issues). They are public, so use made-up names and amounts, never real program data. For the API, API keys or anything that needs real data, write to [towers@vinsa.dev](mailto:towers@vinsa.dev). Report security problems [privately](https://github.com/vineetsarpal/towers/blob/main/SECURITY.md).
 
-To work on the package, use Node.js 24:
+To work on the package, use Node.js 26:
 
 ```sh
 npm ci

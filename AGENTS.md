@@ -6,7 +6,7 @@ This repository is public. The API that computes towers is closed source and not
 
 ## Commands
 
-Use Node.js 24.
+Use Node.js 26.
 
 - `npm test` (Vitest), `npx vitest run -t "test name"`
 - `npm run typecheck`
